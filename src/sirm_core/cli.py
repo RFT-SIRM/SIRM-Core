@@ -22,6 +22,7 @@ from arithion.core.proof_kernel_v2 import (
 )
 from arithion.core.proof_object_v2 import dumps_proof
 
+from sirm_core.audit import AuditStore
 from sirm_core.runtime import RuntimeRejected, SIRMRuntime
 from sirm_core.server import serve
 
@@ -128,15 +129,42 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     serve_parser = subparsers.add_parser(
-        "serve", help="start the local HTTP API and dashboard"
+        "serve", help="start the HTTP API, dashboard, and persistent audit ledger"
     )
     serve_parser.add_argument("--host", default="127.0.0.1")
     serve_parser.add_argument("--port", type=int, default=8765)
+    serve_parser.add_argument(
+        "--audit-db",
+        type=Path,
+        default=None,
+        help="SQLite audit path (default: SIRM_AUDIT_DB or the per-user state directory)",
+    )
+    serve_parser.add_argument(
+        "--store-payloads",
+        action="store_true",
+        help="store request JSON as well as digests; use only with an explicit data policy",
+    )
 
     verify_parser = subparsers.add_parser(
         "verify-proof", help="verify a canonical ARITHION proof-object v2 file"
     )
     verify_parser.add_argument("path", type=Path)
+
+    audit_parser = subparsers.add_parser(
+        "audit", help="verify or export the persistent audit ledger"
+    )
+    audit_subparsers = audit_parser.add_subparsers(
+        dest="audit_action", required=True
+    )
+    audit_verify_parser = audit_subparsers.add_parser(
+        "verify", help="verify the SQLite integrity and complete hash chain"
+    )
+    audit_verify_parser.add_argument("--db", type=Path, required=True)
+    audit_export_parser = audit_subparsers.add_parser(
+        "export", help="export a verified ledger to a new JSONL file"
+    )
+    audit_export_parser.add_argument("--db", type=Path, required=True)
+    audit_export_parser.add_argument("--output", type=Path, required=True)
 
     args = parser.parse_args(argv)
     try:
@@ -161,7 +189,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "serve":
             if not 1 <= args.port <= 65535:
                 raise ValueError("port must be between 1 and 65535")
-            serve(args.host, args.port)
+            serve(
+                args.host,
+                args.port,
+                audit_db=args.audit_db,
+                store_payloads=args.store_payloads,
+            )
             return 0
 
         if args.command == "verify-proof":
@@ -169,6 +202,18 @@ def main(argv: list[str] | None = None) -> int:
             response = SIRMRuntime().verify_proof_object(proof_text)
             print(json.dumps(response, ensure_ascii=False, sort_keys=True, indent=2))
             return 0
+
+        if args.command == "audit":
+            store = AuditStore(args.db, create=False)
+            if args.audit_action == "verify":
+                report = store.verify()
+                print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+                return 0 if report["valid"] else 2
+            if args.audit_action == "export":
+                count = store.export_jsonl(args.output)
+                print(json.dumps({"exported_entries": count, "output": str(args.output)}))
+                return 0
+
     except (RuntimeRejected, OSError, ValueError, RuntimeError) as exc:
         print(f"SIRM-Core error: {exc}", file=sys.stderr)
         return 2
