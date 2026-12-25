@@ -559,13 +559,16 @@ class AuditStore:
             )
             backup_report = backup_store.verify()
             backup_status = backup_store.status()
-            with backup_store._connect() as connection:
+            payload_check = backup_store._connect()
+            try:
                 payloads_present = (
-                    connection.execute(
+                    payload_check.execute(
                         "SELECT 1 FROM audit_entries WHERE request_json IS NOT NULL LIMIT 1"
                     ).fetchone()
                     is not None
                 )
+            finally:
+                payload_check.close()
             if not backup_report["valid"]:
                 raise AuditStoreError("copied audit database failed integrity verification")
             if (
@@ -601,6 +604,8 @@ class AuditStore:
                 **manifest_data,
             }
         except FileExistsError as exc:
+            if database_created:
+                destination.unlink(missing_ok=True)
             raise AuditStoreError("backup database or manifest already exists") from exc
         except (OSError, sqlite3.Error, AuditStoreError) as exc:
             manifest_path.unlink(missing_ok=True)
@@ -690,13 +695,16 @@ class AuditStore:
         )
         report = store.verify()
         status = store.status()
-        with store._connect() as connection:
+        payload_check = store._connect()
+        try:
             payloads_present = (
-                connection.execute(
+                payload_check.execute(
                     "SELECT 1 FROM audit_entries WHERE request_json IS NOT NULL LIMIT 1"
                 ).fetchone()
                 is not None
             )
+        finally:
+            payload_check.close()
         if not report["valid"]:
             raise AuditStoreError("backup audit chain failed verification")
         if status["entry_count"] != expected_count:
