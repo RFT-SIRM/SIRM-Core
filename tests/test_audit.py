@@ -313,3 +313,93 @@ def test_audit_storage_limit_is_configurable_from_environment(tmp_path, monkeypa
     assert store.status()["max_bytes"] == 65536
     with pytest.raises(AuditStoreError, match="at least 65536"):
         AuditStore(tmp_path / "invalid.sqlite3", max_bytes=1)
+
+
+def test_verified_audit_backup_can_be_verified_and_restored(tmp_path):
+    active_path = tmp_path / "active.sqlite3"
+    active = AuditStore(active_path)
+    first = _append(active, 1)
+    second = _append(active, 2)
+
+    backup_path = tmp_path / "backups" / "audit-2026-12-25.sqlite3"
+    backup = active.backup_verified(backup_path)
+    verification = AuditStore.verify_backup(backup_path)
+
+    assert backup["valid"] is True
+    assert backup["entry_count"] == 2
+    assert backup["last_entry_hash"] == second["entry_hash"]
+    assert verification["valid"] is True
+    assert verification["entry_count"] == 2
+    assert verification["last_entry_hash"] == second["entry_hash"]
+    assert active.verify()["last_entry_hash"] == second["entry_hash"]
+
+    restored = AuditStore(backup_path, create=False)
+    third = _append(restored, 3)
+    assert third["sequence"] == 3
+    assert third["previous_hash"] == second["entry_hash"]
+    assert restored.verify()["valid"] is True
+
+
+def test_audit_backup_is_digest_only_when_payload_capture_is_disabled(tmp_path):
+    store = AuditStore(tmp_path / "active.sqlite3")
+    _append(store, 1, payload={"sensitive": "do not store"})
+    backup_path = tmp_path / "backup.sqlite3"
+
+    report = store.backup_verified(backup_path)
+    verified = AuditStore.verify_backup(backup_path)
+    restored = AuditStore(backup_path, create=False)
+
+    assert report["request_payload_capture"] is False
+    assert verified["valid"] is True
+    assert all(entry["request"] is None for entry in restored.iter_entries())
+
+
+def test_audit_backup_verification_detects_database_tampering(tmp_path):
+    store = AuditStore(tmp_path / "active.sqlite3")
+    _append(store, 1)
+    backup_path = tmp_path / "backup.sqlite3"
+    store.backup_verified(backup_path)
+
+    with backup_path.open("ab") as stream:
+        stream.write(b"tampered")
+
+    with pytest.raises(AuditStoreError, match="SHA-256"):
+        AuditStore.verify_backup(backup_path)
+
+
+def test_audit_backup_refuses_to_overwrite_database_or_manifest(tmp_path):
+    store = AuditStore(tmp_path / "active.sqlite3")
+    _append(store, 1)
+    backup_path = tmp_path / "backup.sqlite3"
+
+    backup_path.write_bytes(b"existing")
+    with pytest.raises(AuditStoreError, match="already exists"):
+        store.backup_verified(backup_path)
+    backup_path.unlink()
+
+    manifest_path = Path(str(backup_path) + ".manifest.json")
+    manifest_path.write_text("{}", encoding="utf-8")
+    with pytest.raises(AuditStoreError, match="already exists"):
+        store.backup_verified(backup_path)
+    assert not backup_path.exists()
+
+
+def test_audit_backup_cli_creates_and_verifies_backup(tmp_path, capsys):
+    from sirm_core.cli import main
+
+    active_path = tmp_path / "active.sqlite3"
+    store = AuditStore(active_path)
+    _append(store, 1)
+    backup_path = tmp_path / "backups" / "audit.sqlite3"
+
+    backup_exit = main([
+        "audit", "backup", "--db", str(active_path), "--output", str(backup_path)
+    ])
+    backup_output = json.loads(capsys.readouterr().out)
+    verify_exit = main(["audit", "verify-backup", "--db", str(backup_path)])
+    verify_output = json.loads(capsys.readouterr().out)
+
+    assert backup_exit == 0
+    assert backup_output["entry_count"] == 1
+    assert verify_exit == 0
+    assert verify_output["valid"] is True
