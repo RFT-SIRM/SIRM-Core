@@ -231,7 +231,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if report["status"] == "PASS" else 2
 
         if args.command == "audit":
-            store = AuditStore(args.db, create=False)
+            # Verification/export must open even a damaged ledger so that the
+            # CLI can report the integrity failure instead of masking it.
+            store = AuditStore(args.db, create=False, verify_on_open=False)
             if args.audit_action == "verify":
                 report = store.verify()
                 print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
