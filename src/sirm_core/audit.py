@@ -89,9 +89,11 @@ class AuditStore:
         store_payloads: bool = False,
         create: bool = True,
         max_bytes: int | None = None,
+        verify_on_open: bool = True,
     ) -> None:
         self.path = Path(path).expanduser()
         self.store_payloads = store_payloads
+        self._startup_verification: dict[str, Any] | None = None
         configured_limit = os.environ.get("SIRM_AUDIT_MAX_BYTES")
         if max_bytes is None:
             try:
@@ -128,6 +130,15 @@ class AuditStore:
             self._initialize()
         except (OSError, sqlite3.Error) as exc:
             raise AuditStoreError("could not initialize audit database") from exc
+
+        if verify_on_open:
+            report = self.verify()
+            if not report["valid"]:
+                raise AuditStoreError(
+                    "audit ledger failed startup integrity verification: "
+                    + "; ".join(report["errors"][:5])
+                )
+            self._startup_verification = report
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(
@@ -417,10 +428,16 @@ class AuditStore:
                 raise AuditStoreError("could not read audit status") from exc
             finally:
                 connection.close()
+        startup = self._startup_verification
         return {
             "configured": True,
             "backend": "sqlite",
-            "integrity": "not_checked",
+            "integrity": (
+                "verified_at_startup" if startup is not None else "not_checked"
+            ),
+            "verified_entries_at_startup": (
+                startup["entries_checked"] if startup is not None else None
+            ),
             "hash_chain": "sha256",
             "entry_count": count,
             "storage_bytes": storage_bytes,

@@ -35,9 +35,12 @@ A milestone is complete only after its implementation and acceptance tests pass 
 - [x] Audit verification and JSONL export commands.
 - [x] Request-body capture disabled by default; explicit opt-in for payload retention.
 - [x] Fail-closed response behavior when a configured audit write fails.
-- [ ] Automated retention, archive rotation, and external signed checkpoints.
+- [x] Full audit-chain verification before the service opens its HTTP listener; corrupted history blocks startup.
+- [x] Diagnostic verify/export mode that can inspect a damaged ledger without bypassing export validation.
+- [x] Configurable total database ceiling, fixed per-entry ceiling, and non-sensitive storage telemetry in health.
+- [ ] Automated retention, archive rotation, external authenticated checkpoints, and encrypted backup automation.
 
-Acceptance: the ledger is verified before export; audit failure does not release the corresponding computation result; request payloads are absent unless explicitly enabled.
+Acceptance: the ledger is checked before service startup and before export; audit failure does not release the corresponding computation result; configured capacity limits never silently discard records; request payloads are absent unless explicitly enabled.
 
 ## M4 — model-provider adapters and controlled tool loop
 - [x] Provider-neutral request/response/tool-call contract.
@@ -65,8 +68,8 @@ Acceptance: no superiority claims without matched, reproducible comparisons. Fai
 ## M6 — security and production hardening
 - [ ] Threat model for prompt injection, malicious tool calls, proof objects, resource exhaustion, replay, and data leakage.
 - [ ] Native remote listener authentication, authorization, tenant isolation, quotas, and ingress controls.
-- [x] Local audit database file permissions, payload minimization, integrity verification, and fail-closed persistence.
-- [ ] Automated retention, encrypted backups, external signed checkpoints, and disaster-recovery tests.
+- [x] Local audit database file permissions, payload minimization, startup integrity verification, capacity limits, and fail-closed persistence.
+- [ ] Automated retention, encrypted backups, externally authenticated checkpoints, and disaster-recovery tests.
 - [ ] SBOM, dependency scanning, vulnerability scanning, and reproducible builds.
 - [ ] Load, soak, fault-injection, and recovery testing.
 - [ ] Documented logging, privacy, and retention policy for each deployed environment.
