@@ -4,8 +4,9 @@ A milestone is complete only after its implementation and acceptance tests pass 
 
 ## M0 — reproducible foundation
 - [x] Provider-independent project boundary and pinned ARITHION v0.2.1 dependency.
-- [x] Python packaging, CLI, HTTP service, and CI across Python 3.11–3.15; candidate matrix passed on PR #14.
-- [x] Current main baseline: commit `7935fe06a8c14396cef1034b16fe2f4cc2eda0ab`, CI run [51806134398](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51806134398), passed Python 3.11 and 3.13 with compilation, full tests, demo, benchmark, and artifacts.
+- [x] Python packaging, CLI, HTTP service, and CI across Python 3.11–3.15; candidate matrix and post-merge main matrix passed.
+- [x] Main release-candidate baseline: commit `53b32e2a645c025ab0f2db5fd7a968c664027162`, post-merge CI run [51867010788](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010788), passed Python 3.11–3.15, compilation, full tests, demo, benchmark, package audit/build, isolated install, and artifacts.
+- [x] Post-merge CodeQL run [51867010750](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010750) completed successfully.
 - [x] Candidate sdist/wheel build, `twine check`, isolated wheel installation, dependency audit, and CodeQL analysis pass on PR #14.
 - [ ] Exercise the release-published workflow against the actual candidate tag and verify its release asset upload.
 - [ ] Required status checks, PR-only main updates, force-push restrictions, and deletion protection. The current main branch was observed without branch protection; the GitHub protection endpoint was inaccessible to the current integration.
@@ -92,7 +93,7 @@ The package listener remains loopback-only. An external remote gateway, when use
 - [x] Prepare the v0.2.0rc1 pre-release candidate with synchronized package/CFF/Zenodo metadata.
 - [x] Add exact tag/package-version validation and automatic sdist/wheel/checksum asset workflow for a published GitHub release.
 - [x] Complete candidate CI, build, isolated-install, dependency-audit, and CodeQL acceptance for the v0.2.0rc1 source candidate.
-- [ ] Publish GitHub pre-release v0.2.0-rc.1 after the candidate is merged to main and the release publishing session is available.
+- [ ] Publish GitHub pre-release v0.2.0-rc.1 from the green main commit and verify that the release workflow attaches sdist, wheel, and SHA-256 checksums. GitHub publication is pending the saved repository sign-in session.
 - [ ] Promote to stable v0.2.0 only after RC feedback, external deployment/licensing review, branch governance, and a final green main commit.
 - [ ] Archive the exact tagged release in Zenodo and verify the resulting DOI metadata.
 
@@ -106,6 +107,6 @@ The package listener remains loopback-only. An external remote gateway, when use
 
 ## Current boundary
 
-The v0.2.0rc1 candidate source is validated on branch `release/v0.2.0-rc.1` (PR #14, source SHA `174decedc09c59699d16e4f5a928d3f726b43fc6`). All five Python jobs, CodeQL, `pip-audit`, sdist/wheel build, `twine check`, isolated wheel installation, and package smoke tests passed. It is not yet a published tag or release. The existing stable v0.1.0 tag/release remains unchanged.
+The v0.2.0rc1 candidate is merged into `main` at `53b32e2a645c025ab0f2db5fd7a968c664027162` via PR #14. Post-merge CI #51867010788 and CodeQL #51867010750 both passed. The five-version test/benchmark matrix, dependency audit, sdist/wheel build, twine checks, isolated wheel install, and distribution artifact verification are complete. The tag `v0.2.0-rc.1` and GitHub pre-release have not yet been created; the existing stable v0.1.0 tag/release remains unchanged.
 
 The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The 18-case benchmark corpus measures correctness, proof-evidence classification, false acceptance including result/evidence leakage on refused tasks, safe refusal, reproducibility, verified fixture provenance, request-digest matching, and in-process latency. Its versioned cases include a deliberately false premise that must remain conditional. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.

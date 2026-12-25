@@ -7,12 +7,13 @@
 - Intended Git tag/pre-release: `v0.2.0-rc.1`.
 - Candidate is a GitHub pre-release, not the stable `v0.2.0` release.
 - Validated candidate source SHA before merge: `174decedc09c59699d16e4f5a928d3f726b43fc6`.
+- Candidate merged to `main` as commit `53b32e2a645c025ab0f2db5fd7a968c664027162` through PR [#14](https://github.com/RFT-SIRM/SIRM-Core/pull/14).
 - ARITHION remains pinned to `v0.2.1` / `57f6454d4caecd32f795beae703561c881d8bdf8`.
 - Do not modify the existing `v0.1.0` tag or release.
 
 ## Candidate acceptance
 
-All checks below were completed against the exact candidate PR head SHA `174decedc09c59699d16e4f5a928d3f726b43fc6`.
+All source-level checks were completed on the candidate PR head `174decedc09c59699d16e4f5a928d3f726b43fc6` and repeated successfully on the merged `main` commit `53b32e2a645c025ab0f2db5fd7a968c664027162`.
 
 - [x] Python 3.11, 3.12, 3.13, 3.14, and 3.15 compile and full test suite pass.
 - [x] The deterministic CLI demonstration passes on the full matrix.
@@ -28,16 +29,20 @@ All checks below were completed against the exact candidate PR head SHA `174dece
 - [x] README, changelog, license boundary, API limitations, audit limitations, and benchmark scope match the implementation.
 - [x] Exact candidate source SHA, CI runs, artifact digests, and distribution checksums are recorded below.
 
-## CI evidence for the validated candidate head
+## CI evidence for the merged main candidate
 
-All four workflows below ran on commit `174decedc09c59699d16e4f5a928d3f726b43fc6`:
+Post-merge checks ran on the exact current main commit `53b32e2a645c025ab0f2db5fd7a968c664027162`:
 
-- Push checks: [run #51866443647](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866443647) — success.
-- Pull-request checks: [run #51866446734](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866446734) — success.
-- Push CodeQL: [run #51866443617](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866443617) — success.
-- Pull-request CodeQL: [run #51866446712](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866446712) — success.
+- Main checks: [run #51867010788](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010788) — success.
+- Main CodeQL: [run #51867010750](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010750) — success.
 
-Both test workflows passed all five Python jobs and the distributable build/audit job.
+The main workflow passed Python 3.11–3.15, all tests, demonstration, benchmark, dependency audit, source/wheel build, `twine check`, isolated wheel installation, packaged CLI/UI smoke tests, checksums, and artifact upload. CodeQL completed successfully on main.
+
+Pre-merge PR verification also passed:
+- Push checks: [run #51866443647](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866443647).
+- Pull-request checks: [run #51866446734](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866446734).
+- Push CodeQL: [run #51866443617](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866443617).
+- Pull-request CodeQL: [run #51866446712](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866446712).
 
 ## Adversarial benchmark results
 
@@ -45,15 +50,15 @@ Corpus: `benchmarks/corpus-v1.json`, 18 cases, each run twice (36 attempts per P
 
 | Python | Classification | Exact compute | Proof evidence | Safe refusal | False acceptance | Reproducibility | Provenance | Request digest | Latency mean / p95 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 3.11 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.117 / 0.261 ms |
-| 3.12 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.129 / 0.315 ms |
-| 3.13 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.129 / 0.367 ms |
-| 3.14 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.078 / 0.201 ms |
-| 3.15 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.070 / 0.173 ms |
+| 3.11 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.179 / 0.400 ms |
+| 3.12 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.188 / 0.436 ms |
+| 3.13 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.111 / 0.281 ms |
+| 3.14 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.125 / 0.332 ms |
+| 3.15 | 100% | 100% | 100% | 100% | 0 | 100% | 100% | 100% | 0.150 / 0.405 ms |
 
 For every Python version: 18/18 cases and 36/36 attempts had the expected classification; wrong-result acceptances = 0; unsupported-refusal and rejected-input accuracy = 100%; retry count = 0. Latencies are in-process dispatcher measurements and exclude sockets, external ingress, and model-provider calls. These deterministic tests do not establish model superiority or general real-world reliability.
 
-Benchmark artifact IDs and SHA-256 digests from the successful push workflow #51866443647:
+Benchmark artifact IDs and SHA-256 digests from the post-merge main workflow #51867010788:
 
 - Python 3.11: `17880316238`, `2e4dd6bcfb5af7954fc683f807acc64941c278aba1564a2552a814ba856a8ca`
 - Python 3.12: `17880131422`, `5ba146903049a801cfecf91ca6592f74da40bf0b771ee72705c1f4125d28ee5e`
@@ -65,15 +70,15 @@ Artifacts are retained by GitHub Actions until 2027-01-24 and are not permanent 
 
 ## Distribution artifact verification
 
-The successful pull-request workflow #51866446734 uploaded distribution artifact `17880320292` (`sirm-core-distributions`).
+The post-merge main workflow #51867010788 uploaded distribution artifact `17879819782` (`sirm-core-distributions`).
 
 Archive SHA-256:
-`ce0381109322e6d8d8a4205a66c63cf49f530522660c7338569b17bdf6b1b5bc`
+`82c3a26b3c9167ec6a28ee4bc84ddffc928c8e79f3ebea5386e4ad6cd5b4dd23`
 
 The artifact ZIP was downloaded and inspected. Its embedded `SHA256SUMS.txt` was independently checked against both files:
 
-- Wheel `sirm_core-0.2.0rc1-py3-none-any.whl`: `359ac0e56b6fb4c351fa1eadfac60e39906057087dedf8d69dadc5e7d0a8eb71`
-- Source archive `sirm_core-0.2.0rc1.tar.gz`: `722c3206c090bac7643d4cd44d387cd67efe918e37ddda87bfe064e8569e33de`
+- Wheel `sirm_core-0.2.0rc1-py3-none-any.whl`: `93484128eb8733753cf637a1506aa1bc5fde6e80f9fdf685d52492fe2f5ccea1`
+- Source archive `sirm_core-0.2.0rc1.tar.gz`: `5adccd9314cb47f08f9761a2024d4a10719b7f68e82498a4939aa98c08bd9ef6`
 
 The wheel metadata was inspected directly:
 - Name: `sirm-core`
