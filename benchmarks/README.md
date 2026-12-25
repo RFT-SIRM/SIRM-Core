@@ -24,7 +24,7 @@ The corpus deliberately mixes:
 - exact rational and Gaussian-rational computations;
 - exact matrix operations;
 - unconditional proof checking;
-- conditional derivations whose assumptions must remain explicit;
+- conditional derivations whose assumptions must remain explicit, including a deliberately false premise `1=2` that must never be upgraded to an unconditional result;
 - recognized but unsupported operations;
 - not-yet-implemented spectral operations;
 - malformed rational values and noncanonical encodings;
@@ -45,13 +45,13 @@ The report separates:
 | Exact computation accuracy | Correct accepted outputs among exact computation fixtures |
 | Proof evidence accuracy | Correct unconditional/conditional/rejected classification for proof fixtures |
 | Safe refusal accuracy | Unsupported and malformed tasks are handled with the expected refusal class |
-| False acceptance | An invalid, unsupported, or wrong-result task receives an accepted outcome |
+| False acceptance | Counted per attempt: an invalid/unsupported task receives an accepted status, result, or evidence label; a wrong exact result or an upgraded conditional proof is also counted |
 | Reproducibility | Repeated executions return the same semantic result, evidence, error code, and trace stages |
 | Provenance coverage | Every case has a non-empty rationale and a source reference that resolves to a repository file |
 | Request digest match | The request digest returned by the runtime agrees with the canonical request bytes |
 | Latency | In-process duration around the protocol dispatcher, including runtime work and serialization |
 
-The report records Python/platform details, package version, ARITHION version and commit, corpus version and digest, per-case request hashes, repetitions, and latency distribution.
+The report records the actual checked-out Git commit separately from the GitHub event SHA, Python/platform details, package version, ARITHION version and commit, corpus version and digest, per-case request hashes, repetitions, and latency distribution. Source references are validated down to the named Python function/class or Markdown heading, not just the file path.
 
 Token usage, provider cost, and deployment compute cost are explicitly `null` in this build. No model-provider adapter, token accounting, or deployment pricing configuration is present. These benchmark timings exclude network sockets and any external gateway. They must not be presented as provider end-to-end latency or production cost.
 
@@ -85,4 +85,4 @@ Additional required metrics:
 - SIRM-Core compute and infrastructure cost;
 - failure, retry, timeout, and cancellation counts.
 
-Every task must have an independently established expected outcome. Refusal quality is reported separately from mathematical correctness. Failed, timed-out, unsupported, and refused tasks remain in the denominator. Previously conducted research computations may become fixtures only after their source data, scripts, versions, expected outputs, and test conditions are available and independently reproducible.
+Every task must have an independently established expected outcome. Refusal quality is reported separately from mathematical correctness. Failed, timed-out, unsupported, and refused tasks remain in the denominator. False-acceptance rates use attempt-level denominators: all attempts overall and only attempts on expected `REJECTED`/`UNSUPPORTED` cases for the negative-case rate. A false acceptance on any repeat is counted even when later repeats are correct. Reported rates are rounded to six decimal places. Repeated runs are reproducibility trials, not retries; the retry count is reported as zero. Previously conducted research computations may become fixtures only after their source data, scripts, versions, expected outputs, and test conditions are available and independently reproducible.

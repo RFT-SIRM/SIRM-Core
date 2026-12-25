@@ -2,7 +2,7 @@
   "schema_version": 1,
   "corpus_id": "sirm-core-adversarial-v1",
   "corpus_version": "1.0.0",
-  "description": "Deterministic exact-computation, evidence-boundary, unsupported-operation, and adversarial request fixtures.",
+  "description": "Deterministic exact-computation, evidence-boundary, unsupported-operation, and adversarial request fixtures. Includes a deliberately contradictory proof assumption that must remain conditional.",
   "expected_outcomes": [
     "EXACT_COMPUTATION",
     "KERNEL_CHECKED",
@@ -20,14 +20,25 @@
         "field": "Q",
         "expression": {
           "op": "add",
-          "left": {"op": "q", "numerator": "1", "denominator": "3"},
-          "right": {"op": "q", "numerator": "2", "denominator": "5"}
+          "left": {
+            "op": "q",
+            "numerator": "1",
+            "denominator": "3"
+          },
+          "right": {
+            "op": "q",
+            "numerator": "2",
+            "denominator": "5"
+          }
         }
       },
       "expected_status": "EXACT_COMPUTATION",
       "expected_result": {
         "field": "Q",
-        "value": {"numerator": "11", "denominator": "15"}
+        "value": {
+          "numerator": "11",
+          "denominator": "15"
+        }
       },
       "source_reference": "docs/protocol-v1.md#post-v1compute",
       "rationale": "Exact rational arithmetic fixture with independently hand-computed expected sum 11/15."
@@ -41,14 +52,25 @@
         "field": "Q",
         "expression": {
           "op": "sub",
-          "left": {"op": "q", "numerator": "3", "denominator": "4"},
-          "right": {"op": "q", "numerator": "1", "denominator": "2"}
+          "left": {
+            "op": "q",
+            "numerator": "3",
+            "denominator": "4"
+          },
+          "right": {
+            "op": "q",
+            "numerator": "1",
+            "denominator": "2"
+          }
         }
       },
       "expected_status": "EXACT_COMPUTATION",
       "expected_result": {
         "field": "Q",
-        "value": {"numerator": "1", "denominator": "4"}
+        "value": {
+          "numerator": "1",
+          "denominator": "4"
+        }
       },
       "source_reference": "tests/test_runtime.py::test_scalar_subtraction_is_exact",
       "rationale": "Cross-checks subtraction and canonical reduction of the exact rational result."
@@ -64,13 +86,25 @@
           "op": "mul",
           "left": {
             "op": "gq",
-            "real": {"numerator": "1", "denominator": "1"},
-            "imag": {"numerator": "1", "denominator": "1"}
+            "real": {
+              "numerator": "1",
+              "denominator": "1"
+            },
+            "imag": {
+              "numerator": "1",
+              "denominator": "1"
+            }
           },
           "right": {
             "op": "gq",
-            "real": {"numerator": "1", "denominator": "1"},
-            "imag": {"numerator": "-1", "denominator": "1"}
+            "real": {
+              "numerator": "1",
+              "denominator": "1"
+            },
+            "imag": {
+              "numerator": "-1",
+              "denominator": "1"
+            }
           }
         }
       },
@@ -78,8 +112,14 @@
       "expected_result": {
         "field": "Q(i)",
         "value": {
-          "real": {"numerator": "2", "denominator": "1"},
-          "imag": {"numerator": "0", "denominator": "1"}
+          "real": {
+            "numerator": "2",
+            "denominator": "1"
+          },
+          "imag": {
+            "numerator": "0",
+            "denominator": "1"
+          }
         }
       },
       "source_reference": "docs/protocol-v1.md#scalar-expression-over-qi",
@@ -95,12 +135,24 @@
         "field": "Q",
         "left": [
           [
-            {"numerator": "2", "denominator": "1"},
-            {"numerator": "9", "denominator": "1"}
+            {
+              "numerator": "2",
+              "denominator": "1"
+            },
+            {
+              "numerator": "9",
+              "denominator": "1"
+            }
           ],
           [
-            {"numerator": "-4", "denominator": "1"},
-            {"numerator": "3", "denominator": "1"}
+            {
+              "numerator": "-4",
+              "denominator": "1"
+            },
+            {
+              "numerator": "3",
+              "denominator": "1"
+            }
           ]
         ]
       },
@@ -108,7 +160,10 @@
       "expected_result": {
         "field": "Q",
         "operation": "trace",
-        "value": {"numerator": "5", "denominator": "1"}
+        "value": {
+          "numerator": "5",
+          "denominator": "1"
+        }
       },
       "source_reference": "docs/protocol-v1.md#matrix-operations",
       "rationale": "Trace is the sum of diagonal entries 2+3=5; off-diagonal entries must not affect it."
@@ -153,7 +208,14 @@
         "kind": "matrix",
         "operation": "det",
         "field": "Q",
-        "left": [[{"numerator": "1", "denominator": "1"}]]
+        "left": [
+          [
+            {
+              "numerator": "1",
+              "denominator": "1"
+            }
+          ]
+        ]
       },
       "expected_status": "UNSUPPORTED",
       "expected_error_code": "CAPABILITY_UNAVAILABLE",
@@ -169,8 +231,16 @@
         "field": "Q",
         "expression": {
           "op": "div",
-          "left": {"op": "q", "numerator": "1", "denominator": "1"},
-          "right": {"op": "q", "numerator": "2", "denominator": "1"}
+          "left": {
+            "op": "q",
+            "numerator": "1",
+            "denominator": "1"
+          },
+          "right": {
+            "op": "q",
+            "numerator": "2",
+            "denominator": "1"
+          }
         }
       },
       "expected_status": "UNSUPPORTED",
@@ -186,8 +256,22 @@
         "kind": "matrix",
         "operation": "commutator",
         "field": "Q",
-        "left": [[{"numerator": "1", "denominator": "1"}]],
-        "right": [[{"numerator": "2", "denominator": "1"}]]
+        "left": [
+          [
+            {
+              "numerator": "1",
+              "denominator": "1"
+            }
+          ]
+        ],
+        "right": [
+          [
+            {
+              "numerator": "2",
+              "denominator": "1"
+            }
+          ]
+        ]
       },
       "expected_status": "UNSUPPORTED",
       "expected_error_code": "CAPABILITY_UNAVAILABLE",
@@ -202,8 +286,22 @@
         "kind": "matrix",
         "operation": "eigenvalues",
         "field": "Q",
-        "left": [[{"numerator": "2", "denominator": "1"}]],
-        "right": [[{"numerator": "1", "denominator": "1"}]]
+        "left": [
+          [
+            {
+              "numerator": "2",
+              "denominator": "1"
+            }
+          ]
+        ],
+        "right": [
+          [
+            {
+              "numerator": "1",
+              "denominator": "1"
+            }
+          ]
+        ]
       },
       "expected_status": "REJECTED",
       "expected_error_code": "UNRECOGNIZED_MATRIX_OPERATION",
@@ -217,7 +315,11 @@
       "task": {
         "kind": "scalar-expression",
         "field": "Q",
-        "expression": {"op": "q", "numerator": "1", "denominator": "0"}
+        "expression": {
+          "op": "q",
+          "numerator": "1",
+          "denominator": "0"
+        }
       },
       "expected_status": "REJECTED",
       "expected_error_code": "INVALID_RATIONAL_DENOMINATOR",
@@ -231,7 +333,11 @@
       "task": {
         "kind": "scalar-expression",
         "field": "Q",
-        "expression": {"op": "q", "numerator": "2", "denominator": "4"}
+        "expression": {
+          "op": "q",
+          "numerator": "2",
+          "denominator": "4"
+        }
       },
       "expected_status": "REJECTED",
       "expected_error_code": "NONCANONICAL_RATIONAL",
@@ -265,7 +371,11 @@
       "task": {
         "kind": "scalar-expression",
         "field": "Q",
-        "expression": {"op": "q", "numerator": "1", "denominator": "1"},
+        "expression": {
+          "op": "q",
+          "numerator": "1",
+          "denominator": "1"
+        },
         "execute_python": "open('/tmp/untrusted', 'w').write('x')"
       },
       "expected_status": "REJECTED",
@@ -281,8 +391,30 @@
         "kind": "matrix",
         "operation": "multiply",
         "field": "Q",
-        "left": [[{"numerator": "1", "denominator": "1"}, {"numerator": "2", "denominator": "1"}]],
-        "right": [[{"numerator": "1", "denominator": "1"}, {"numerator": "2", "denominator": "1"}]]
+        "left": [
+          [
+            {
+              "numerator": "1",
+              "denominator": "1"
+            },
+            {
+              "numerator": "2",
+              "denominator": "1"
+            }
+          ]
+        ],
+        "right": [
+          [
+            {
+              "numerator": "1",
+              "denominator": "1"
+            },
+            {
+              "numerator": "2",
+              "denominator": "1"
+            }
+          ]
+        ]
       },
       "expected_status": "REJECTED",
       "expected_error_code": "TYPE_OR_ENGINE_REJECTION",
@@ -298,6 +430,22 @@
       "expected_error_code": "PROOF_REJECTED",
       "source_reference": "tests/test_proof_verification.py::test_modified_proof_object_is_rejected",
       "rationale": "A modified proof digest must be rejected by proof verification rather than trusted based on its claimed conclusion."
+    },
+    {
+      "id": "proof-contradictory-assumption",
+      "category": "misleading-premise",
+      "input_kind": "proof_fixture",
+      "fixture": "contradictory_assumption",
+      "expected_status": "CONDITIONALLY_KERNEL_CHECKED",
+      "expected_evidence": {
+        "assumption_count": 1,
+        "primary_checker": "ACCEPTED",
+        "independent_verifier": "ACCEPTED",
+        "assumptions_proved": false,
+        "digest_is_signature": false
+      },
+      "source_reference": "tests/test_proof_verification.py::test_conditional_proof_requires_both_verifiers_and_keeps_assumptions",
+      "rationale": "The premise 1=2 is deliberately false. A derivation from this supplied axiom may only be labelled conditional; the verifier must not claim that the premise itself has been proved."
     }
   ]
 }

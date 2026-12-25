@@ -145,7 +145,7 @@ Run the deterministic adversarial benchmark corpus:
 python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2
 ```
 
-The benchmark reports exact-result accuracy, proof-evidence classification, safe refusal accuracy, false acceptance, reproducibility, corpus provenance, request-digest matching, and in-process latency. CI runs it on both supported Python versions and archives the JSON report. Provider tokens and monetary cost remain unmeasured until provider adapters and pricing instrumentation are implemented. See the [benchmark methodology](benchmarks/README.md).
+The current versioned corpus contains 18 cases, including a deliberately false premise (1 = 2) that must remain conditional. The benchmark reports exact-result accuracy, proof-evidence classification, safe refusal accuracy, false acceptance (including evidence/result leakage on refused tasks), reproducibility, corpus provenance, request-digest matching, and in-process latency. CI runs it on both supported Python versions and archives the JSON report. Provider tokens and monetary cost remain unmeasured until provider adapters and pricing instrumentation are implemented. See the [benchmark methodology](benchmarks/README.md).
 
 The HTTP service binds to loopback. A separate deployment gateway may provide external access, but authentication, authorization, tenant isolation, TLS termination, quotas, and gateway security must be enforced at that boundary. The audit database itself is never exposed through an HTTP endpoint. See the [audit ledger policy](docs/audit-ledger.md).
 
