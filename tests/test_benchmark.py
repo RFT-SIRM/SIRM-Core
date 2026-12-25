@@ -93,7 +93,7 @@ def test_benchmark_counts_a_wrong_accepted_result_as_false_acceptance(monkeypatc
     assert target["false_acceptance"] is True
     assert report["metrics"]["false_acceptance_count"] >= 1
     assert report["metrics"]["wrong_result_acceptance_count"] == 2
-    assert report["metrics"]["false_acceptance_rate"] == 2 / report["metrics"]["attempt_count"]
+    assert report["metrics"]["false_acceptance_rate"] == round(2 / report["metrics"]["attempt_count"], 6)
 
 
 def test_benchmark_rejects_nonexistent_provenance_source(tmp_path):
@@ -185,7 +185,7 @@ def test_benchmark_counts_a_transient_false_acceptance_on_any_repeat(monkeypatch
     assert report["metrics"]["false_acceptance_count"] == 1
     assert report["metrics"]["false_acceptances_on_negative_cases"] == 1
     assert report["metrics"]["failed_attempt_count"] == 1
-    assert report["metrics"]["false_acceptance_rate"] == 1 / report["metrics"]["attempt_count"]
+    assert report["metrics"]["false_acceptance_rate"] == round(1 / report["metrics"]["attempt_count"], 6)
     negative_attempt_count = (
         sum(case["expected_status"] in {"UNSUPPORTED", "REJECTED"} for case in report["cases"]) * 2
     )
