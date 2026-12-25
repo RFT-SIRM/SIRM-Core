@@ -5,7 +5,7 @@ A milestone is complete only after its implementation and acceptance tests pass 
 ## M0 — reproducible foundation
 - [x] Provider-independent project boundary and pinned ARITHION v0.2.1 dependency.
 - [x] Python packaging, CLI, HTTP service, and Python 3.11/3.13 CI.
-- [x] Main acceptance before the audit-ledger change: GitHub Actions run [51800131454](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51800131454) on commit `e8d309d60e86d876c482f5ed243389c82c29e974` passed both Python jobs, compilation, the test suite, and the deterministic demo.
+- [x] Post-merge acceptance for the persistent audit ledger: run [51803112556](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51803112556) on commit `939cea14880a8696d356b53d0390fdcec4d9a732` passed Python 3.11 and 3.13, compilation, the full suite, and the deterministic demo.
 - [ ] Branch protection and release workflow.
 
 ## M1 — exact mathematical execution
@@ -51,13 +51,16 @@ Acceptance: provider adapters pass the same conformance suite; model-generated t
 
 ## M5 — benchmarks and field testing
 - [x] Evidence reporting requirements and immutable engine pin.
-- [ ] Versioned corpus based on reproducible mathematical tasks and research artifacts.
-- [ ] Matched model-only versus model-plus-SIRM-Core experiments.
-- [ ] Measure mathematical/computational correctness, false acceptance, refusal quality, reproducibility, provenance quality, latency, token use, and total cost.
-- [ ] Include negative, ambiguous, unsupported, misleading-premise, and adversarial tasks.
-- [ ] Publish raw task hashes, harness version, environment, and full artifacts.
+- [x] Versioned deterministic corpus with exact, proof-evidence, unsupported, malformed, and adversarial cases.
+- [x] Measure exact-result accuracy, evidence classification, safe refusal, false acceptance, reproducibility, provenance coverage, request-digest matching, and latency.
+- [x] Repeat every case and compare semantic responses while excluding only run IDs, timing values, and event timestamps.
+- [x] Verify that corpus source references resolve to repository files and record the corpus SHA-256, engine pin, environment, and per-case request hashes.
+- [x] Run the corpus in Python 3.11/3.13 CI and archive a machine-readable report for each runtime.
+- [ ] Matched model-only versus model-plus-SIRM-Core experiments using the same model, prompt, task, and budget.
+- [ ] External source citation precision/recall, provider token use, monetary cost, and full end-to-end latency after provider and deployment instrumentation exist.
+- [ ] Expand with independently reproducible research fixtures, ambiguous instructions, misleading premises, and differential verifier/parser cases.
 
-Acceptance: no superiority claims without reproducible comparisons. Failed and refused cases remain visible in the metrics.
+Acceptance: no superiority claims without matched, reproducible comparisons. Failed, refused, unsupported, and timed-out tasks remain visible in the metrics. Current benchmark numbers characterize only the deterministic in-process protocol path; provider usage and monetary costs are reported as not measured.
 
 ## M6 — security and production hardening
 - [ ] Threat model for prompt injection, malicious tool calls, proof objects, resource exhaustion, replay, and data leakage.
@@ -88,4 +91,4 @@ The package listener remains loopback-only. An external remote gateway, when use
 
 ## Current boundary
 
-The current implementation contains the working M0 foundations and the implemented M1–M3 operation sets, including the versioned capability registry, structured unsupported-operation responses, and persistent local audit ledger. Request bodies are omitted by default. The ledger is hash-chained and verifiable, but not cryptographically immutable or externally signed; automatic retention remains operator-managed. Provider integrations, benchmark claims, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.
+The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The first benchmark corpus measures correctness, false acceptance, refusal handling, reproducibility, fixture provenance, request-digest matching, and in-process latency. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.
