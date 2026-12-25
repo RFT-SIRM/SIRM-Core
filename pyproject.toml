@@ -4,12 +4,26 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sirm-core"
-version = "0.1.0"
-description = "Synthetic Intelligence Reasoning Model core: evidence-gated orchestration and exact mathematical execution via ARITHION"
+version = "0.2.0rc1"
+description = "Execution and evidence-control core for SIRM with exact ARITHION computation, independent proof verification, and durable audit records"
 readme = "README.md"
 license = "BUSL-1.1"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+authors = [{ name = "Evgeny Zaprudnov" }]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: Other/Proprietary License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: Scientific/Engineering :: Mathematics",
+]
 dependencies = [
   "arithion-core @ git+https://github.com/RFT-SIRM/ARITHION.git@57f6454d4caecd32f795beae703561c881d8bdf8",
 ]
@@ -19,6 +33,12 @@ test = ["pytest>=8.0"]
 
 [project.scripts]
 sirm-core = "sirm_core.cli:main"
+
+[project.urls]
+Repository = "https://github.com/RFT-SIRM/SIRM-Core"
+Issues = "https://github.com/RFT-SIRM/SIRM-Core/issues"
+Changelog = "https://github.com/RFT-SIRM/SIRM-Core/blob/main/CHANGELOG.md"
+License = "https://github.com/RFT-SIRM/SIRM-Core/blob/main/LICENSE"
 
 [tool.setuptools.packages.find]
 where = ["src"]
