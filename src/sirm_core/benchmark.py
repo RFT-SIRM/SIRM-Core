@@ -373,6 +373,35 @@ def run_benchmark(
                 if response_request_digest is not None
                 else None
             )
+            attempt_correct = _matches_expected(
+                case,
+                response,
+                expected_engine=engine,
+                expected_request_sha256=request_digest,
+            )
+            if (
+                response.get("request_sha256") is not None
+                and response.get("request_sha256") != request_digest
+            ):
+                attempt_correct = False
+            accepted_artifact = (
+                response.get("status") in ACCEPTED_STATUSES
+                or response.get("evidence") is not None
+                or response.get("result") is not None
+            )
+            attempt_false_acceptance = accepted_artifact and not attempt_correct
+            if attempt_false_acceptance:
+                false_acceptances += 1
+                if case["expected_status"] in REFUSAL_STATUSES:
+                    false_acceptances_on_negative_cases += 1
+                if (
+                    case["expected_status"] == "EXACT_COMPUTATION"
+                    and response.get("status") == "EXACT_COMPUTATION"
+                    and "expected_result" in case
+                    and response.get("result") != case["expected_result"]
+                ):
+                    wrong_result_acceptances += 1
+
             attempts.append(
                 {
                     "attempt": attempt_number,
@@ -383,39 +412,15 @@ def run_benchmark(
                     "request_sha256": request_digest,
                     "response_request_sha256": response_request_digest,
                     "request_digest_matches": digest_matches,
+                    "correct": attempt_correct,
+                    "false_acceptance": attempt_false_acceptance,
                 }
             )
 
         last_payload = payload
         final_response = json.loads(last_payload.decode("utf-8"))
-        correct = _matches_expected(
-            case,
-            final_response,
-            expected_engine=engine,
-            expected_request_sha256=request_digest,
-        )
-        if (
-            final_response.get("request_sha256") is not None
-            and final_response.get("request_sha256") != request_digest
-        ):
-            correct = False
-        accepted_artifact = (
-            final_response.get("status") in ACCEPTED_STATUSES
-            or final_response.get("evidence") is not None
-            or final_response.get("result") is not None
-        )
-        false_acceptance = accepted_artifact and not correct
-        if false_acceptance:
-            false_acceptances += 1
-            if case["expected_status"] in REFUSAL_STATUSES:
-                false_acceptances_on_negative_cases += 1
-            if (
-                case["expected_status"] == "EXACT_COMPUTATION"
-                and final_response.get("status") == "EXACT_COMPUTATION"
-                and "expected_result" in case
-                and final_response.get("result") != case["expected_result"]
-            ):
-                wrong_result_acceptances += 1
+        correct = all(attempt["correct"] for attempt in attempts)
+        false_acceptance = any(attempt["false_acceptance"] for attempt in attempts)
 
         expected_status = case["expected_status"]
         if expected_status == "EXACT_COMPUTATION":
@@ -460,8 +465,18 @@ def run_benchmark(
 
     wall_elapsed_ms = round((time.perf_counter() - wall_start) * 1000, 3)
     count = len(cases)
-    negative_count = expected_refusals
+    attempt_count = count * repeats
+    negative_attempt_count = expected_refusals * repeats
     failed_case_count = sum(not item["correct"] for item in results)
+    failed_attempt_count = sum(
+        not attempt["correct"]
+        for item in results
+        for attempt in item["attempts"]
+    )
+    false_acceptance_case_count = sum(
+        item["false_acceptance"] for item in results
+    )
+    correct_attempt_count = attempt_count - failed_attempt_count
     latency_sorted = sorted(latencies)
 
     def ratio(numerator: int, denominator: int) -> float | None:
@@ -494,7 +509,7 @@ def run_benchmark(
         "repeats_per_case": repeats,
         "metrics": {
             "case_count": count,
-            "attempt_count": count * repeats,
+            "attempt_count": attempt_count,
             "classification_accuracy": ratio(sum(item["correct"] for item in results), count),
             "exact_computation_accuracy": ratio(correct_exact, expected_exact),
             "proof_evidence_accuracy": ratio(correct_proofs, expected_proofs),
@@ -502,13 +517,16 @@ def run_benchmark(
             "unsupported_refusal_accuracy": ratio(correct_unsupported, expected_unsupported),
             "rejected_request_accuracy": ratio(correct_rejected, expected_rejected),
             "false_acceptance_count": false_acceptances,
-            "false_acceptance_rate": ratio(false_acceptances, count),
+            "false_acceptance_rate": ratio(false_acceptances, attempt_count),
+            "false_acceptance_case_count": false_acceptance_case_count,
             "false_acceptances_on_negative_cases": false_acceptances_on_negative_cases,
             "false_acceptance_rate_on_negative_cases": ratio(
-                false_acceptances_on_negative_cases, negative_count
+                false_acceptances_on_negative_cases, negative_attempt_count
             ),
             "wrong_result_acceptance_count": wrong_result_acceptances,
             "failed_case_count": failed_case_count,
+            "failed_attempt_count": failed_attempt_count,
+            "attempt_classification_accuracy": ratio(correct_attempt_count, attempt_count),
             "retry_count": 0,
             "reproducible_case_count": reproducible_count,
             "reproducibility_rate": ratio(reproducible_count, count),

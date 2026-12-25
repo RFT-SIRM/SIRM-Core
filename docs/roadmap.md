@@ -55,7 +55,7 @@ Acceptance: provider adapters pass the same conformance suite; model-generated t
 ## M5 — benchmarks and field testing
 - [x] Evidence reporting requirements and immutable engine pin.
 - [x] Versioned deterministic corpus with exact, proof-evidence, unsupported, malformed, and adversarial cases.
-- [x] Measure exact-result accuracy, evidence classification, safe refusal, false acceptance (including result/evidence leakage on refusals), negative-case false-acceptance rate, reproducibility, provenance coverage, request-digest matching, and latency.
+- [x] Measure exact-result accuracy, evidence classification, safe refusal, attempt-level false acceptance (including transient result/evidence leakage on refusals), negative-case false-acceptance rate, reproducibility, provenance coverage, request-digest matching, and latency.
 - [x] Repeat every case as a reproducibility trial and compare semantic responses while excluding only run IDs, timing values, and event timestamps; report retry count separately.
 - [x] Verify that corpus source references resolve to the exact repository function/class or Markdown heading and record the corpus SHA-256, engine pin, environment, checked-out Git commit, GitHub event SHA, and per-case request hashes.
 - [x] Run the corpus in Python 3.11/3.13 CI and archive a machine-readable report for each runtime.

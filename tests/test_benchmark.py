@@ -92,7 +92,8 @@ def test_benchmark_counts_a_wrong_accepted_result_as_false_acceptance(monkeypatc
     assert target["correct"] is False
     assert target["false_acceptance"] is True
     assert report["metrics"]["false_acceptance_count"] >= 1
-    assert report["metrics"]["wrong_result_acceptance_count"] == 1
+    assert report["metrics"]["wrong_result_acceptance_count"] == 2
+    assert report["metrics"]["false_acceptance_rate"] == 2 / report["metrics"]["attempt_count"]
 
 
 def test_benchmark_rejects_nonexistent_provenance_source(tmp_path):
@@ -152,3 +153,42 @@ def test_contradictory_proof_assumption_stays_conditional():
     assert case["expected_status"] == "CONDITIONALLY_KERNEL_CHECKED"
     assert case["actual_status"] == "CONDITIONALLY_KERNEL_CHECKED"
     assert case["correct"] is True
+
+
+
+def test_benchmark_counts_a_transient_false_acceptance_on_any_repeat(monkeypatch):
+    import sirm_core.benchmark as benchmark_module
+
+    original_dispatch = benchmark_module.dispatch_post
+    injected = False
+
+    def intermittent_dispatch(path, raw_body, runtime):
+        nonlocal injected
+        status, payload, content_type = original_dispatch(path, raw_body, runtime)
+        if path == "/v1/compute" and b'"operation":"det"' in raw_body and not injected:
+            response = json.loads(payload.decode("utf-8"))
+            assert response["status"] == "UNSUPPORTED"
+            response["result"] = {"value": {"numerator": "1", "denominator": "1"}}
+            payload = json.dumps(
+                response, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+            injected = True
+        return status, payload, content_type
+
+    monkeypatch.setattr(benchmark_module, "dispatch_post", intermittent_dispatch)
+    report = run_benchmark(CORPUS, repeats=2)
+    target = next(item for item in report["cases"] if item["id"] == "unsupported-determinant")
+
+    assert target["correct"] is False
+    assert target["false_acceptance"] is True
+    assert [attempt["false_acceptance"] for attempt in target["attempts"]] == [True, False]
+    assert report["metrics"]["false_acceptance_count"] == 1
+    assert report["metrics"]["false_acceptances_on_negative_cases"] == 1
+    assert report["metrics"]["failed_attempt_count"] == 1
+    assert report["metrics"]["false_acceptance_rate"] == 1 / report["metrics"]["attempt_count"]
+    negative_attempt_count = (
+        sum(case["expected_status"] in {"UNSUPPORTED", "REJECTED"} for case in report["cases"]) * 2
+    )
+    assert report["metrics"]["false_acceptance_rate_on_negative_cases"] == (
+        1 / negative_attempt_count
+    )
