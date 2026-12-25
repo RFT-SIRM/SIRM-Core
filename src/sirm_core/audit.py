@@ -43,6 +43,48 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _fsync_directory(path: Path) -> None:
+    if os.name != "posix":
+        return
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def _write_exclusive(path: Path, payload: bytes) -> None:
+    descriptor: int | None = None
+    created = False
+    try:
+        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        created = True
+        with os.fdopen(descriptor, "wb") as stream:
+            descriptor = None
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if os.name == "posix":
+            os.chmod(path, 0o600)
+    except FileExistsError:
+        raise
+    except OSError:
+        if created:
+            path.unlink(missing_ok=True)
+        raise
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
 def _ensure_private_directory(path: Path) -> None:
     """Create missing directories from the top down with owner-only access."""
     missing: list[Path] = []
@@ -461,6 +503,225 @@ class AuditStore:
                 connection.close()
         for row in rows:
             yield self._record_from_row(row)
+
+    def backup_verified(self, output_path: str | Path) -> dict[str, Any]:
+        """Create a consistent SQLite snapshot and a verifiable sidecar manifest.
+
+        The backup is an additional copy. This method never truncates, rotates,
+        or changes the active ledger.
+        """
+        destination = Path(output_path).expanduser()
+        manifest_path = Path(str(destination) + ".manifest.json")
+        if destination.resolve() == self.path.resolve():
+            raise AuditStoreError("backup destination must differ from the active database")
+        if destination.is_symlink() or manifest_path.is_symlink():
+            raise AuditStoreError("backup paths must not be symbolic links")
+        if destination.exists() or manifest_path.exists():
+            raise AuditStoreError("backup database or manifest already exists")
+
+        _ensure_private_directory(destination.parent)
+        database_created = False
+        try:
+            descriptor = os.open(
+                destination,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                0o600,
+            )
+            database_created = True
+            os.close(descriptor)
+
+            with self._lock:
+                source_report = self.verify()
+                if not source_report["valid"]:
+                    raise AuditStoreError("active audit chain is invalid; backup refused")
+
+                source = self._connect()
+                try:
+                    target = sqlite3.connect(destination, timeout=30)
+                    try:
+                        source.backup(target, pages=256, sleep=0.01)
+                        target.execute("PRAGMA synchronous = FULL")
+                        target.commit()
+                    finally:
+                        target.close()
+                finally:
+                    source.close()
+
+            if os.name == "posix":
+                os.chmod(destination, 0o600)
+            with destination.open("rb+") as stream:
+                os.fsync(stream.fileno())
+
+            backup_store = AuditStore(
+                destination,
+                store_payloads=self.store_payloads,
+                create=False,
+                max_bytes=self.max_bytes,
+                verify_on_open=True,
+            )
+            backup_report = backup_store.verify()
+            backup_status = backup_store.status()
+            payload_check = backup_store._connect()
+            try:
+                payloads_present = (
+                    payload_check.execute(
+                        "SELECT 1 FROM audit_entries WHERE request_json IS NOT NULL LIMIT 1"
+                    ).fetchone()
+                    is not None
+                )
+            finally:
+                payload_check.close()
+            if not backup_report["valid"]:
+                raise AuditStoreError("copied audit database failed integrity verification")
+            if (
+                backup_status["entry_count"] != source_report["entries_checked"]
+                or backup_report["last_entry_hash"] != source_report["last_entry_hash"]
+            ):
+                raise AuditStoreError("backup snapshot does not match the verified source ledger")
+
+            database_sha256 = _sha256_file(destination)
+            manifest_data = {
+                "manifest_schema_version": 1,
+                "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                "database_sha256": database_sha256,
+                "database_size_bytes": destination.stat().st_size,
+                "entry_count": backup_status["entry_count"],
+                "last_entry_hash": backup_report["last_entry_hash"],
+                "hash_chain": "sha256",
+                "sqlite_user_version": SCHEMA_VERSION,
+                "max_bytes": self.max_bytes,
+                "max_entry_bytes": MAX_ENTRY_BYTES,
+                "request_payloads_present": payloads_present,
+            }
+            _write_exclusive(
+                manifest_path,
+                (_canonical_json(manifest_data) + "\n").encode("utf-8"),
+            )
+            _fsync_directory(destination.parent)
+            return {
+                "valid": True,
+                "database": str(destination),
+                "manifest": str(manifest_path),
+                **manifest_data,
+            }
+        except FileExistsError as exc:
+            if database_created:
+                destination.unlink(missing_ok=True)
+            raise AuditStoreError("backup database or manifest already exists") from exc
+        except (OSError, sqlite3.Error, AuditStoreError) as exc:
+            manifest_path.unlink(missing_ok=True)
+            if database_created:
+                destination.unlink(missing_ok=True)
+            if isinstance(exc, AuditStoreError):
+                raise
+            raise AuditStoreError("could not create verified audit backup") from exc
+
+    @classmethod
+    def verify_backup(
+        cls,
+        database_path: str | Path,
+        manifest_path: str | Path | None = None,
+    ) -> dict[str, Any]:
+        """Verify a backup's file digest, SQLite integrity, and complete hash chain."""
+        database = Path(database_path).expanduser()
+        manifest = (
+            Path(manifest_path).expanduser()
+            if manifest_path is not None
+            else Path(str(database) + ".manifest.json")
+        )
+        if database.is_symlink() or manifest.is_symlink():
+            raise AuditStoreError("backup paths must not be symbolic links")
+        if not database.is_file() or not manifest.is_file():
+            raise AuditStoreError("backup database and manifest must both exist")
+
+        try:
+            manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise AuditStoreError("could not read backup manifest") from exc
+        if not isinstance(manifest_data, dict):
+            raise AuditStoreError("backup manifest must be a JSON object")
+        if manifest_data.get("manifest_schema_version") != 1:
+            raise AuditStoreError("unsupported backup manifest schema")
+        expected_digest = manifest_data.get("database_sha256")
+        if (
+            not isinstance(expected_digest, str)
+            or len(expected_digest) != 64
+            or any(char not in "0123456789abcdef" for char in expected_digest)
+        ):
+            raise AuditStoreError("backup manifest contains an invalid database digest")
+        actual_digest = _sha256_file(database)
+        if actual_digest != expected_digest:
+            raise AuditStoreError("backup database SHA-256 does not match its manifest")
+        if manifest_data.get("database_size_bytes") != database.stat().st_size:
+            raise AuditStoreError("backup database size does not match its manifest")
+        if manifest_data.get("hash_chain") != "sha256":
+            raise AuditStoreError("unsupported backup hash-chain algorithm")
+
+        expected_count = manifest_data.get("entry_count")
+        if (
+            isinstance(expected_count, bool)
+            or not isinstance(expected_count, int)
+            or expected_count < 0
+        ):
+            raise AuditStoreError("backup manifest contains an invalid entry count")
+        expected_last_hash = manifest_data.get("last_entry_hash")
+        if (
+            not isinstance(expected_last_hash, str)
+            or len(expected_last_hash) != 64
+            or any(char not in "0123456789abcdef" for char in expected_last_hash)
+        ):
+            raise AuditStoreError("backup manifest contains an invalid chain tip")
+        if manifest_data.get("sqlite_user_version") != SCHEMA_VERSION:
+            raise AuditStoreError("backup manifest contains an unsupported SQLite schema version")
+        if manifest_data.get("max_entry_bytes") != MAX_ENTRY_BYTES:
+            raise AuditStoreError("backup manifest contains an unsupported entry-size limit")
+        payloads_present_expected = manifest_data.get("request_payloads_present")
+        if not isinstance(payloads_present_expected, bool):
+            raise AuditStoreError("backup manifest contains invalid payload-presence metadata")
+        configured_limit = manifest_data.get("max_bytes", DEFAULT_MAX_BYTES)
+        if (
+            isinstance(configured_limit, bool)
+            or not isinstance(configured_limit, int)
+            or configured_limit < 65536
+        ):
+            raise AuditStoreError("backup manifest contains an invalid storage limit")
+
+        store = cls(
+            database,
+            store_payloads=False,
+            create=False,
+            max_bytes=configured_limit,
+            verify_on_open=True,
+        )
+        report = store.verify()
+        status = store.status()
+        payload_check = store._connect()
+        try:
+            payloads_present = (
+                payload_check.execute(
+                    "SELECT 1 FROM audit_entries WHERE request_json IS NOT NULL LIMIT 1"
+                ).fetchone()
+                is not None
+            )
+        finally:
+            payload_check.close()
+        if not report["valid"]:
+            raise AuditStoreError("backup audit chain failed verification")
+        if status["entry_count"] != expected_count:
+            raise AuditStoreError("backup record count does not match its manifest")
+        if report["last_entry_hash"] != expected_last_hash:
+            raise AuditStoreError("backup chain tip does not match its manifest")
+        if payloads_present != payloads_present_expected:
+            raise AuditStoreError("backup payload-capture metadata does not match its contents")
+        return {
+            "valid": True,
+            "database_sha256": actual_digest,
+            "database_size_bytes": database.stat().st_size,
+            "entry_count": status["entry_count"],
+            "last_entry_hash": report["last_entry_hash"],
+            "integrity": "verified",
+            "manifest": str(manifest),
+        }
 
     def export_jsonl(self, output_path: str | Path) -> int:
         """Export a verified ledger to a new, owner-readable JSONL file."""

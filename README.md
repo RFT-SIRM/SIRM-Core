@@ -139,6 +139,15 @@ python -m sirm_core audit verify --db ~/.local/state/sirm-core/audit.sqlite3
 python -m sirm_core audit export --db ~/.local/state/sirm-core/audit.sqlite3 --output ./sirm-audit.jsonl
 ```
 
+Create and verify a consistent SQLite backup:
+
+```bash
+python -m sirm_core audit backup --db ~/.local/state/sirm-core/audit.sqlite3 --output ./sirm-audit-backup.sqlite3
+python -m sirm_core audit verify-backup --db ./sirm-audit-backup.sqlite3
+```
+
+The backup is an additional snapshot with a sidecar SHA-256 manifest; it does not truncate or rotate the active ledger. Verify the backup before restore. See the [backup and restore procedure](docs/audit-ledger.md#verified-backups-and-restore).
+
 Run the deterministic adversarial benchmark corpus:
 
 ```bash
