@@ -1,8 +1,28 @@
-# SIRM-Core
+<h1 align="center">SIRM-Core</h1>
 
-## SIRM — Synthetic Intelligence Reasoning Model
+<p align="center">
+  <sub>SIRM — SYNTHETIC INTELLIGENCE REASONING MODEL</sub>
+</p>
 
-**A model-independent reasoning architecture with an exact mathematical execution and evidence-control core.**
+<p align="center">
+  <a href="src/sirm_core/arithion_adapter.py"><img src="docs/badges/exact-scalars.svg" width="151" height="31" alt="Exact rational and Gaussian-rational arithmetic over Q and Q(i)"></a>&nbsp;&nbsp;
+  <a href="src/sirm_core/arithion_adapter.py"><img src="docs/badges/typed-execution.svg" width="151" height="31" alt="Type inference before exact evaluation"></a>&nbsp;&nbsp;
+  <a href="src/sirm_core/arithion_adapter.py"><img src="docs/badges/finite-matrices.svg" width="151" height="31" alt="Exact finite matrix addition, multiplication, and trace"></a>&nbsp;&nbsp;
+  <a href="src/sirm_core/arithion_adapter.py"><img src="docs/badges/proof-object-v2.svg" width="151" height="31" alt="Canonical ARITHION proof-object version 2"></a>&nbsp;&nbsp;
+  <a href="tests/test_proof_verification.py"><img src="docs/badges/dual-verification.svg" width="151" height="31" alt="Primary and independent proof-object verification"></a>
+</p>
+
+<p align="center">
+  <a href="docs/verification-policy.md"><img src="docs/badges/evidence-control.svg" width="151" height="31" alt="Explicit exact, checked, conditional, and rejected evidence labels"></a>&nbsp;&nbsp;
+  <a href="src/sirm_core/runtime.py"><img src="docs/badges/execution-trace.svg" width="151" height="31" alt="Ordered execution events and trace records"></a>&nbsp;&nbsp;
+  <a href="src/sirm_core/server.py"><img src="docs/badges/local-api.svg" width="151" height="31" alt="Loopback HTTP API and local browser dashboard"></a>&nbsp;&nbsp;
+  <a href=".github/workflows/ci.yml"><img src="docs/badges/python-ci.svg" width="151" height="31" alt="Continuous integration on Python 3.11 and 3.13"></a>&nbsp;&nbsp;
+  <a href="LICENSE"><img src="docs/badges/license-busl.svg" width="151" height="31" alt="Business Source License 1.1, source-available and not open source"></a>
+</p>
+
+<p align="center">
+  <strong>EXACT MATHEMATICAL EXECUTION / EXPLICIT EVIDENCE / AUDITABLE REASONING</strong>
+</p>
 
 SIRM stands for **Synthetic Intelligence Reasoning Model**. Here, *synthetic* means the deliberate synthesis of complementary methods: probabilistic model reasoning, typed symbolic computation, exact mathematics, proof checking, independent verification, and auditable evidence records.
 
@@ -149,7 +169,7 @@ See [Licensing](docs/LICENSING.md) and [Third-party notices](THIRD_PARTY_NOTICES
 ORCID: [0009-0007-8052-390X](https://orcid.org/0009-0007-8052-390X)  
 Research programme: [RFT-SIRM](https://github.com/RFT-SIRM)
 
-Machine-readable citation and archive metadata are provided in `CITATION.cff` and `.zenodo.json`. No institutional affiliation is asserted; add one only when its official organizational details and identifier are confirmed.
+Machine-readable citation and archive metadata are provided in `CITATION.cff` and `.zenodo.json`. 
 
 ## Project documents
 
