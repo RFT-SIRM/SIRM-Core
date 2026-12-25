@@ -152,7 +152,11 @@ def _validate_corpus(document: Any, repository_root: Path) -> list[dict[str, Any
         if not isinstance(rationale, str) or not rationale.strip():
             raise BenchmarkError(f"case {case_id}: rationale is required")
         source_path = source.split("#", 1)[0].split("::", 1)[0]
-        if not (repository_root / source_path).is_file():
+        resolved_source = (repository_root / source_path).resolve()
+        if (
+            repository_root.resolve() not in resolved_source.parents
+            or not resolved_source.is_file()
+        ):
             raise BenchmarkError(
                 f"case {case_id}: source_reference does not resolve to a repository file"
             )
@@ -454,13 +458,22 @@ def write_report(report: dict[str, Any], output_path: str | Path) -> None:
         sort_keys=True,
         indent=2,
     ) + "\n"
+    descriptor: int | None = None
+    created = False
     try:
         descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        created = True
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+            descriptor = None
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
     except FileExistsError as exc:
         raise BenchmarkError("benchmark report already exists; choose a new path") from exc
     except OSError as exc:
+        if created:
+            destination.unlink(missing_ok=True)
         raise BenchmarkError("could not write benchmark report") from exc
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
