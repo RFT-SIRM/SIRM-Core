@@ -43,6 +43,9 @@ def _sha256(data: bytes) -> str:
 
 def default_audit_path() -> Path:
     """Return the per-user persistent state path, honoring XDG_STATE_HOME."""
+    configured = os.environ.get("SIRM_AUDIT_DB")
+    if configured:
+        return Path(configured).expanduser()
     state_home = os.environ.get("XDG_STATE_HOME")
     root = Path(state_home).expanduser() if state_home else Path.home() / ".local" / "state"
     return root / "sirm-core" / "audit.sqlite3"
@@ -86,7 +89,8 @@ class AuditStore:
         if self.path.is_symlink() or not self.path.is_file():
             raise AuditStoreError("audit database must be a regular file")
         try:
-            os.chmod(self.path, 0o600)
+            if os.name == "posix":
+                os.chmod(self.path, 0o600)
             self._initialize()
         except (OSError, sqlite3.Error) as exc:
             raise AuditStoreError("could not initialize audit database") from exc
@@ -105,7 +109,8 @@ class AuditStore:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version > SCHEMA_VERSION:
                 raise AuditStoreError("audit database schema is newer than this runtime")
@@ -141,6 +146,8 @@ class AuditStore:
             )
             if version == 0:
                 connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        finally:
+            connection.close()
 
     @staticmethod
     def _entry_hash(record: dict[str, Any]) -> str:
@@ -250,7 +257,7 @@ class AuditStore:
                 if row["request_json"] is not None
                 else None
             )
-        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        except (TypeError, ValueError) as exc:
             raise AuditStoreError("audit record contains invalid JSON") from exc
         return {
             "schema_version": SCHEMA_VERSION,
@@ -290,9 +297,7 @@ class AuditStore:
                     try:
                         record = self._record_from_row(row)
                         if record["sequence"] != expected_sequence:
-                            errors.append(
-                                f"sequence_gap_at:{record['sequence']}"
-                            )
+                            errors.append(f"sequence_gap_at:{record['sequence']}")
                         if record["previous_hash"] != previous_hash:
                             errors.append(
                                 f"previous_hash_mismatch_at:{record['sequence']}"
@@ -304,7 +309,10 @@ class AuditStore:
                             errors.append(
                                 f"response_hash_mismatch_at:{record['sequence']}"
                             )
-                        unsigned = {key: value for key, value in record.items() if key != "entry_hash"}
+                        unsigned = {
+                            key: value for key, value in record.items()
+                            if key != "entry_hash"
+                        }
                         calculated = self._entry_hash(unsigned)
                         if calculated != record["entry_hash"]:
                             errors.append(f"entry_hash_mismatch_at:{record['sequence']}")
@@ -331,6 +339,29 @@ class AuditStore:
             "entries_checked": checked,
             "last_entry_hash": last_hash,
             "errors": errors,
+        }
+
+    def status(self) -> dict[str, Any]:
+        """Return non-sensitive ledger configuration and record-count metadata."""
+        with self._lock:
+            connection = self._connect()
+            try:
+                row = connection.execute(
+                    "SELECT COUNT(*) AS count FROM audit_entries"
+                ).fetchone()
+                count = int(row["count"])
+            except sqlite3.Error as exc:
+                raise AuditStoreError("could not read audit status") from exc
+            finally:
+                connection.close()
+        return {
+            "configured": True,
+            "backend": "sqlite",
+            "integrity": "not_checked",
+            "hash_chain": "sha256",
+            "entry_count": count,
+            "request_payload_capture": self.store_payloads,
+            "retention": "operator_managed",
         }
 
     def iter_entries(self) -> Iterator[dict[str, Any]]:
