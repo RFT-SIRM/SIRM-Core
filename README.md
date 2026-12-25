@@ -127,7 +127,8 @@ Open `http://127.0.0.1:8765`. The service binds to loopback only. Remote deploym
 
 ### HTTP endpoints
 
-- `GET /v1/health`
+- `GET /v1/health` — service and engine status
+- `GET /v1/capabilities` — versioned inventory of implemented operations and resource limits
 - `POST /v1/compute`
 - `POST /v1/verify/proof-object-v2`
 - `GET /` — local dashboard

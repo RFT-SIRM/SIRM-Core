@@ -18,6 +18,40 @@ def test_health_endpoint_reports_pinned_engine():
     assert data["arithion"]["version"] == "0.2.1"
 
 
+def test_capabilities_endpoint_exposes_implemented_inventory():
+    status, payload, content_type = dispatch_get("/v1/capabilities", SIRMRuntime())
+    assert status == 200
+    assert content_type.startswith("application/json")
+    data = json.loads(payload)
+    assert data["schema_version"] == 1
+    assert data["arithion"]["version"] == "0.2.1"
+    identifiers = {item["id"] for item in data["capabilities"]}
+    assert "matrix:trace:Q(i)" in identifiers
+    assert "matrix:det:Q" not in identifiers
+
+
+def test_unsupported_operation_has_structured_error_without_success_label():
+    body = {
+        "kind": "matrix",
+        "operation": "det",
+        "field": "Q",
+        "left": [[{"numerator": "1", "denominator": "1"}]],
+    }
+    status, payload, _ = dispatch_post(
+        "/v1/compute",
+        json.dumps(body).encode("utf-8"),
+        SIRMRuntime(),
+    )
+    data = json.loads(payload)
+    assert status == 422
+    assert data["status"] == "UNSUPPORTED"
+    assert data["error_detail"]["code"] == "CAPABILITY_UNAVAILABLE"
+    assert data["error_detail"]["capability_id"] == "matrix:det"
+    assert data["error_detail"]["phase"] == "capability_resolution"
+    assert data["error_detail"]["retryable"] is False
+    assert data["trace"][-1]["status"] == "UNSUPPORTED"
+
+
 def test_dashboard_is_served_from_package():
     status, payload, content_type = dispatch_get("/", SIRMRuntime())
     assert status == 200
@@ -64,7 +98,11 @@ def test_json_floats_are_rejected():
         SIRMRuntime(),
     )
     assert status == 400
-    assert "floating-point" in json.loads(payload)["error"]
+    data = json.loads(payload)
+    assert "floating-point" in data["error"]
+    assert data["error_detail"]["code"] == "FLOATING_POINT_FORBIDDEN"
+    assert data["error_detail"]["phase"] == "json_parsing"
+    assert data["error_detail"]["retryable"] is False
 
 
 def test_unknown_endpoint_returns_404():

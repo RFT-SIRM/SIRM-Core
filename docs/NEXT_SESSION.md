@@ -14,7 +14,7 @@ Read this file before changing the repository in a new session.
 ## Repository state
 
 - Repository: `RFT-SIRM/SIRM-Core`
-- Default branch: `Основной` (do not assume it is named `main`).
+- Default branch: `main`. Confirm the live repository setting before any branch or release operation.
 - Inspect the actual current branch head, changed files, and newest workflow runs before editing.
 - The SIRM terminology, citation metadata, licensing baseline, and source headers were validated by GitHub Actions run [#15](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51788007190) on commit `a3887605daf55b9010d207ad4db38d715616b2f7`: Python 3.11 and 3.13 passed 34 tests each, compilation, and the deterministic demo.
 - The README-only terminology clarification is commit `8ba0684a44b4b14800d434ad7871079c41bfce6a`. Always inspect the newest workflow run for the current HEAD before a release.
@@ -24,11 +24,11 @@ Read this file before changing the repository in a new session.
 
 - `POST /v1/compute`: scalar expressions over Q/Q(i); finite matrix addition, multiplication, and trace over Q/Q(i).
 - `POST /v1/verify/proof-object-v2`: canonical ARITHION proof-object v2 through both the primary checker and independent Fraction-based verifier.
-- `GET /v1/health`: runtime and capability metadata.
+- `GET /v1/health`: runtime and compact capability identifiers.\n- `GET /v1/capabilities`: implemented operations, scalar domains, evidence classes, and resource limits.
 - `GET /`: local dashboard.
 - CLI: `python -m sirm_core demo`, `python -m sirm_core serve`, and `python -m sirm_core verify-proof PATH`.
 - Model-provider adapters are not implemented; only the provider-neutral interface exists.
-- Remote deployment, authentication, tenant isolation, audit persistence, and billing are not implemented.
+- Remote deployment, authentication, tenant isolation, audit persistence, and billing are not implemented.\n- The capability registry is implemented on the current development branch; confirm whether PR-01 has merged before treating it as part of `main`.
 
 ## Evidence boundaries
 

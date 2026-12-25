@@ -16,7 +16,7 @@ The label describes exactly what was checked. It must not be broadened in user i
 | `REJECTED` | A contract, type, resource, proof, or cross-verifier check fails. | That the underlying mathematical proposition is false in every interpretation. |
 | `UNSUPPORTED` | Reserved for a future capability-negotiation response when a valid task lies outside the installed capability set. | A computation or verification attempt. |
 
-v0.1 currently returns `REJECTED` for unknown/unsupported operations. The dedicated `UNSUPPORTED` response is reserved until capability negotiation is implemented.
+The capability registry is the source of truth for operations implemented by the running build. A syntactically valid request for a recognized but unavailable operation returns `UNSUPPORTED`; malformed contracts, unknown syntax, invalid types, and resource-limit violations return `REJECTED`. `UNSUPPORTED` never represents a computation attempt and never receives an evidence label.
 
 ## Proof-object v2 assumptions
 

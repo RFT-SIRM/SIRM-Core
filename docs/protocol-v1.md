@@ -27,6 +27,46 @@ Every rational is encoded as:
 
 The strings must be canonical decimal integers. The denominator must be positive and the fraction reduced. For example, `2/4`, `+1/2`, `01/2`, a JSON number, or a float is rejected.
 
+## GET /v1/capabilities
+
+Returns the versioned capability inventory implemented by the running build.
+The response includes the pinned engine metadata, operation identifiers,
+supported scalar fields, input/output contract summaries, evidence class,
+verification path, and active resource limits.
+
+The inventory contains implemented capabilities only. Planned or reserved
+operations are not advertised as available.
+
+## Structured errors
+
+Error responses retain the existing `error` field for compatibility and add
+an `error_detail` object for programmatic clients:
+
+```json
+{
+  "status": "REJECTED",
+  "error": "JSON floating-point numbers are not accepted",
+  "error_detail": {
+    "code": "FLOATING_POINT_FORBIDDEN",
+    "message": "JSON floating-point numbers are not accepted",
+    "path": null,
+    "phase": "json_parsing",
+    "retryable": false
+  }
+}
+```
+
+`error_detail.code` is stable for machine handling. `path` identifies the
+offending request field when known. `phase` identifies the validation or
+execution stage. `retryable` indicates whether an unchanged request may be
+retried; contract and capability errors are not retryable.
+
+A syntactically valid request for a recognized operation that is not
+implemented by the current build returns `status: UNSUPPORTED` and
+`error_detail.code: CAPABILITY_UNAVAILABLE`. It does not execute and never
+receives an evidence label. Malformed input, invalid types, unknown expression
+syntax, and resource-limit violations return `REJECTED`.
+
 ## POST /v1/compute
 
 ### Scalar expression over Q
@@ -117,4 +157,4 @@ A successful computation returns:
 
 Proof verification returns either `KERNEL_CHECKED` or `CONDITIONALLY_KERNEL_CHECKED`. A computation result is never relabelled as a theorem merely because exact arithmetic was used.
 
-A rejected request returns HTTP 400, 413, or 422 as appropriate, together with a rejection message and available trace. Unknown endpoints return 404.
+A rejected or unsupported computation returns HTTP 422 with the run trace. Parse and contract errors return HTTP 400 or 413 as appropriate. All JSON error responses include `error_detail`; the previous `error` field is retained for compatibility. Unknown endpoints return 404.

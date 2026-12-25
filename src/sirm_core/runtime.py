@@ -18,7 +18,12 @@ from arithion.core.independent_proof_verifier_v2 import verify_proof_bytes
 from arithion.core.proof_object_v2 import loads_proof
 
 from sirm_core.arithion_adapter import ArithionAdapter
-from sirm_core.contracts import MAX_TASK_BYTES, ContractError
+from sirm_core.capabilities import health_capability_ids
+from sirm_core.contracts import (
+    MAX_TASK_BYTES,
+    ContractError,
+    UnsupportedCapabilityError,
+)
 
 
 class RuntimeRejected(ValueError):
@@ -30,11 +35,22 @@ class RuntimeRejected(ValueError):
         run_id: str,
         trace: list[dict[str, Any]],
         code: str = "REQUEST_REJECTED",
+        *,
+        path: str | None = None,
+        phase: str = "execution",
+        retryable: bool = False,
+        status: str = "REJECTED",
+        capability_id: str | None = None,
     ) -> None:
         super().__init__(message)
         self.run_id = run_id
         self.trace = trace
         self.code = code
+        self.path = path
+        self.phase = phase
+        self.retryable = retryable
+        self.status = status
+        self.capability_id = capability_id
 
 
 def canonical_json_bytes(value: Any) -> bytes:
@@ -75,17 +91,7 @@ class SIRMRuntime:
             "service": "SIRM-Core",
             "status": "READY",
             "arithion": self.adapter.engine_metadata,
-            "capabilities": [
-                "scalar-expression:Q",
-                "scalar-expression:Q(i)",
-                "matrix:add:Q",
-                "matrix:multiply:Q",
-                "matrix:trace:Q",
-                "matrix:add:Q(i)",
-                "matrix:multiply:Q(i)",
-                "matrix:trace:Q(i)",
-                "proof-object-v2:primary-and-independent-verification",
-            ],
+            "capabilities": health_capability_ids(),
             "provider_adapters": "NOT_CONFIGURED",
         }
 
@@ -146,9 +152,39 @@ class SIRMRuntime:
                 "elapsed_ms": elapsed_ms,
                 "trace": trace,
             }
-        except (ContractError, TypeError, ValueError, ZeroDivisionError) as exc:
+        except UnsupportedCapabilityError as exc:
+            self._event(trace, "capability_unavailable", str(exc), "UNSUPPORTED")
+            raise RuntimeRejected(
+                str(exc),
+                run_id,
+                trace,
+                exc.code,
+                path=exc.path,
+                phase=exc.phase,
+                retryable=exc.retryable,
+                status="UNSUPPORTED",
+                capability_id=exc.capability_id,
+            ) from exc
+        except ContractError as exc:
             self._event(trace, "request_rejected", str(exc), "REJECTED")
-            raise RuntimeRejected(str(exc), run_id, trace) from exc
+            raise RuntimeRejected(
+                str(exc),
+                run_id,
+                trace,
+                exc.code,
+                path=exc.path,
+                phase=exc.phase,
+                retryable=exc.retryable,
+            ) from exc
+        except (TypeError, ValueError, ZeroDivisionError) as exc:
+            self._event(trace, "request_rejected", str(exc), "REJECTED")
+            raise RuntimeRejected(
+                str(exc),
+                run_id,
+                trace,
+                "TYPE_OR_ENGINE_REJECTION",
+                phase="type_check_or_execution",
+            ) from exc
 
     def verify_proof_object(self, proof_object: Any) -> dict[str, Any]:
         run_id = str(uuid.uuid4())
@@ -218,9 +254,26 @@ class SIRMRuntime:
                 "elapsed_ms": elapsed_ms,
                 "trace": trace,
             }
-        except (ContractError, TypeError, ValueError, UnicodeEncodeError) as exc:
+        except ContractError as exc:
             self._event(trace, "proof_rejected", str(exc), "REJECTED")
-            raise RuntimeRejected(str(exc), run_id, trace, "PROOF_REJECTED") from exc
+            raise RuntimeRejected(
+                str(exc),
+                run_id,
+                trace,
+                "PROOF_REJECTED",
+                path=exc.path,
+                phase=exc.phase,
+                retryable=exc.retryable,
+            ) from exc
+        except (TypeError, ValueError, UnicodeEncodeError) as exc:
+            self._event(trace, "proof_rejected", str(exc), "REJECTED")
+            raise RuntimeRejected(
+                str(exc),
+                run_id,
+                trace,
+                "PROOF_REJECTED",
+                phase="proof_verification",
+            ) from exc
         except RuntimeError as exc:
             self._event(trace, "verifier_disagreement", str(exc), "REJECTED")
             raise RuntimeRejected(
