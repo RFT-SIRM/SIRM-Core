@@ -4,9 +4,10 @@ A milestone is complete only after its implementation and acceptance tests pass 
 
 ## M0 — reproducible foundation
 - [x] Provider-independent project boundary and pinned ARITHION v0.2.1 dependency.
-- [x] Python packaging, CLI, HTTP service, and Python 3.11/3.13 CI.
-- [x] Post-merge acceptance for the persistent audit ledger: run [51803112556](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51803112556) on commit `939cea14880a8696d356b53d0390fdcec4d9a732` passed Python 3.11 and 3.13, compilation, the full suite, and the deterministic demo.
-- [ ] Branch protection and release workflow.
+- [x] Python packaging, CLI, HTTP service, and CI across Python 3.11–3.15.
+- [x] Current main baseline: commit `7935fe06a8c14396cef1034b16fe2f4cc2eda0ab`, CI run [51806134398](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51806134398), passed Python 3.11 and 3.13 with compilation, full tests, demo, benchmark, and artifacts.
+- [x] Release workflow validates tag/package version agreement and attaches sdist, wheel, and SHA-256 checksums.
+- [ ] Required status checks, PR-only main updates, force-push restrictions, and deletion protection. The current main branch was observed without branch protection; configure these in GitHub settings.
 
 ## M1 — exact mathematical execution
 - [x] Canonical exact rational encodings over Q and Q(i).
@@ -83,7 +84,10 @@ The package listener remains loopback-only. An external remote gateway, when use
 - [x] Separate the SIRM-Core license from the pinned ARITHION Apache-2.0 dependency and document third-party notices.
 - [ ] Obtain legal review of copyright ownership, BUSL parameters, and the production-use boundary before accepting customers.
 - [ ] Establish pricing, licensing contact, support boundaries, version lifecycle, and security disclosure process.
-- [ ] Release v0.1.0 only after M0–M3 acceptance and green CI.
+- [x] Stable release v0.1.0 published on 2026-12-25.
+- [x] Prepare the v0.2.0rc1 pre-release candidate with synchronized package/CFF/Zenodo metadata; stable v0.2.0 remains unpublished.
+- [ ] Complete the exact candidate CI/build/audit acceptance before creating GitHub pre-release v0.2.0-rc.1.
+- [ ] Promote to stable v0.2.0 only after RC feedback, deployment/licensing review, and a final green main commit.
 - [ ] Archive the exact tagged release in Zenodo and verify the resulting DOI metadata.
 
 ## M8 — product interface and ecosystem
@@ -95,5 +99,7 @@ The package listener remains loopback-only. An external remote gateway, when use
 - [ ] Enterprise deployment and observability.
 
 ## Current boundary
+
+The v0.2.0rc1 release candidate is prepared on a dedicated branch; it is not yet a published tag or release. The stable v0.1.0 tag/release remains unchanged. Release publication must wait for all five Python CI jobs, package build and isolated wheel smoke test, dependency audit, and pre-release metadata verification.
 
 The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The 18-case benchmark corpus measures correctness, proof-evidence classification, false acceptance including result/evidence leakage on refused tasks, safe refusal, reproducibility, verified fixture provenance, request-digest matching, and in-process latency. Its versioned cases include a deliberately false premise that must remain conditional. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.
