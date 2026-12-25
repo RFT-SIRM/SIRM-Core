@@ -16,7 +16,7 @@
   <a href="docs/verification-policy.md"><img src="docs/badges/evidence-control.svg" width="151" height="31" alt="Explicit exact, checked, conditional, and rejected evidence labels"></a>&nbsp;&nbsp;
   <a href="docs/audit-ledger.md"><img src="docs/badges/execution-trace.svg" width="151" height="31" alt="Persistent hash-chained audit ledger and integrity verification"></a>&nbsp;&nbsp;
   <a href="src/sirm_core/server.py"><img src="docs/badges/local-api.svg" width="151" height="31" alt="Loopback HTTP API and local browser dashboard"></a>&nbsp;&nbsp;
-  <a href=".github/workflows/ci.yml"><img src="docs/badges/python-ci.svg" width="151" height="31" alt="Continuous integration on Python 3.11 and 3.13"></a>&nbsp;&nbsp;
+  <a href=".github/workflows/ci.yml"><img src="docs/badges/python-ci.svg" width="151" height="31" alt="Continuous integration on Python 3.11 through 3.15"></a>&nbsp;&nbsp;
   <a href="LICENSE"><img src="docs/badges/license-busl.svg" width="151" height="31" alt="Business Source License 1.1, source-available and not open source"></a>
 </p>
 
@@ -97,11 +97,11 @@ The initial SIRM-Core implementation is a working mathematical runtime, not a mo
 - **Proof-object verification:** identical canonical bytes are checked by the primary ARITHION path and an independent Fraction-based verifier.
 - **Evidence classification:** unconditional and conditional proof checks receive different labels; assumptions are never silently discharged.
 - **Visible runtime:** HTTP API, browser dashboard, CLI demonstration, and ordered per-run traces.
-- **Persistent audit ledger:** each POST request reaching the dispatcher is recorded, including successful, unsupported, malformed, and rejected outcomes. Startup verifies the existing SHA-256 chain before the server begins accepting requests; a damaged history blocks service startup. The append-only SQLite ledger has verification/export commands and explicit storage ceilings.
+- **Persistent audit ledger:** each POST request reaching the dispatcher is recorded, including successful, unsupported, malformed, and rejected outcomes. Startup verifies the existing SHA-256 chain before the server begins accepting requests; a damaged history blocks service startup. The append-only SQLite ledger has verification/export commands, explicit storage ceilings, and a verified snapshot/restore path.
 - **Privacy default:** request bodies are not stored unless `--store-payloads` is explicitly enabled; request digests, responses, engine metadata, and traces are stored.
 - **Fail-closed audit writes:** when a configured ledger cannot be written, the API returns `503 AUDIT_PERSISTENCE_FAILED` and does not release the computed result.
 - **Capability registry:** `GET /v1/capabilities` serves a versioned inventory of implemented operations. Recognized but unavailable operations return `UNSUPPORTED` and are never executed.
-- **Reproducible checks:** CI on Python 3.11 and 3.13.
+- **Release-quality checks:** CI on Python 3.11–3.15, exact/adversarial tests, package build and metadata validation, isolated wheel installation, dependency vulnerability audit, and reproducible benchmark artifacts.
 
 ## Evidence is classified, not advertised
 
@@ -116,7 +116,7 @@ An exact computation is not automatically a theorem. A conditional derivation is
 
 ## Run locally
 
-Python 3.11 or newer is required.
+Python 3.11 or newer is required. CI currently exercises Python 3.11, 3.12, 3.13, 3.14, and 3.15.
 
 ```bash
 python -m pip install --editable ".[test]"
@@ -154,7 +154,7 @@ Run the deterministic adversarial benchmark corpus:
 python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2
 ```
 
-The current versioned corpus contains 18 cases, including a deliberately false premise (1 = 2) that must remain conditional. The benchmark reports exact-result accuracy, proof-evidence classification, safe refusal accuracy, false acceptance (including evidence/result leakage on refused tasks), reproducibility, corpus provenance, request-digest matching, and in-process latency. CI runs it on both supported Python versions and archives the JSON report. Provider tokens and monetary cost remain unmeasured until provider adapters and pricing instrumentation are implemented. See the [benchmark methodology](benchmarks/README.md).
+The current versioned corpus contains 18 cases, including a deliberately false premise (1 = 2) that must remain conditional. The benchmark reports exact-result accuracy, proof-evidence classification, safe refusal accuracy, false acceptance (including evidence/result leakage on refused tasks), reproducibility, corpus provenance, request-digest matching, and in-process latency. CI runs it on both supported Python versions and archives the JSON report. Provider tokens and monetary cost remain unmeasured until provider adapters and pricing instrumentation are implemented. See the [benchmark methodology](benchmarks/README.md). The pre-release acceptance checklist is in [Release readiness](docs/RELEASE_READINESS.md), and release changes are recorded in the [changelog](CHANGELOG.md).
 
 The HTTP service binds to loopback. A separate deployment gateway may provide external access, but authentication, authorization, tenant isolation, TLS termination, quotas, and gateway security must be enforced at that boundary. The audit database itself is never exposed through an HTTP endpoint. See the [audit ledger policy](docs/audit-ledger.md).
 
@@ -215,3 +215,5 @@ Machine-readable citation and archive metadata are provided in `CITATION.cff` an
 - [Commercial licensing](docs/LICENSING.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Next-session handoff](docs/NEXT_SESSION.md)
+- [Changelog](CHANGELOG.md)
+- [Release readiness](docs/RELEASE_READINESS.md)
