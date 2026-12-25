@@ -238,7 +238,12 @@ def test_deep_in_process_task_is_rejected_by_expression_depth_limit():
     with pytest.raises(RuntimeRejected) as captured:
         SIRMRuntime().compute(_scalar_task(expression))
 
-    assert captured.value.code == "EXPRESSION_DEPTH_EXCEEDED"
+    assert captured.value.code in {
+        "INVALID_CONTRACT",
+        "EXPRESSION_DEPTH_EXCEEDED",
+    }
+    if captured.value.code == "INVALID_CONTRACT":
+        assert "canonical JSON data" in str(captured.value)
 
 
 def test_serializer_recursion_error_becomes_structured_contract_rejection(monkeypatch):
