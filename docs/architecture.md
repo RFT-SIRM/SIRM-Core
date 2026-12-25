@@ -76,20 +76,33 @@ flowchart TD
     V -->|agreement| Q[Evidence classification]
     V -->|disagreement| D[REJECTED]
     Q --> O[KERNEL_CHECKED or CONDITIONALLY_KERNEL_CHECKED]
+    R --> L[Append-only audit ledger]
+    L --> H[SHA-256 hash chain]
 ```
 
 ## 5. Current implementation boundary
 
 - `POST /v1/compute`: scalar expressions over Q/Q(i) and finite matrix add/multiply/trace over Q/Q(i);
 - `POST /v1/verify/proof-object-v2`: dual verification of canonical ARITHION proof-object v2;
-- `GET /v1/health`: engine metadata and compact capability identifiers;
+- `GET /v1/health`: engine metadata, compact capability identifiers, and non-sensitive audit-ledger status when persistence is configured;
 - `GET /v1/capabilities`: versioned capability inventory and active resource limits, served from the same registry used to derive health capability identifiers;
-- `GET /`: local dashboard showing the server-produced trace;
-- CLI: deterministic demonstration, local server, and proof-object file verification.
+- `GET /`: browser dashboard;
+- CLI: deterministic demonstration, HTTP service, and proof-object file verification;
+- audit CLI: integrity verification and JSONL export of the append-only audit ledger.
 
 The capability inventory contains the implemented scalar operations add/subtract/multiply/negate over Q and Q(i), matrix add/multiply/trace over Q and Q(i), and proof-object v2 dual verification. Recognized but unavailable scalar operations (`div`, `pow_int`) and matrix operations (`det`, `commutator`) are not advertised as implemented; valid requests for them return `UNSUPPORTED` and are not executed.
 
-The server runs on loopback by default. Remote binding, authentication, tenant isolation, persistence, billing, and hosted service operation are not implemented.
+### Audit persistence
+
+The HTTP service creates a SQLite audit ledger by default. Its path is selected by `SIRM_AUDIT_DB`, then `XDG_STATE_HOME`, or the per-user state directory. The CLI may override it with `--audit-db`. The service persists successful, unsupported, and rejected POST outcomes before returning the response. Protocol parsing failures and oversized requests are also recorded when the request reaches the HTTP handler.
+
+Each entry stores a request digest, response and response digest, operation, outcome, evidence label, engine metadata, ordered trace, timestamp, sequence number, and hashes linking it to the prior entry. Request bodies are omitted by default and may be captured only through the explicit `--store-payloads` option. A ledger write failure returns `503 AUDIT_PERSISTENCE_FAILED`; a computation result is not released without its configured audit record.
+
+SQLite triggers reject ordinary updates and deletes. The verifier checks SQLite integrity, sequence continuity, digests, and the full SHA-256 chain. This is tamper-evident storage, not cryptographic immutability: a privileged filesystem administrator can replace the database or recompute a chain. The digest is not a signature. Keep verified exports or backups in a separately controlled store when stronger operational assurance is required.
+
+Automatic record pruning is not enabled. Retention is operator-managed; export and verify the ledger before archival or secure disposal. The ledger is not exposed through an HTTP endpoint.
+
+The server binds to loopback. A deployment may place an authenticated external gateway or reverse proxy in front of it, but such a gateway is outside this repository's implementation boundary. Authentication, authorization, TLS, tenant isolation, and request quotas must be enforced by that boundary before remote traffic is accepted.
 
 ## 6. Evidence and formalization boundaries
 
@@ -97,11 +110,15 @@ A proof kernel checks a derivation relative to its specified calculus and assump
 
 The Lean models shipped with ARITHION concern explicitly defined formal models and assumptions. They do not establish universal source-level refinement of the Python ARITHION implementation or the SIRM-Core adapter/runtime. SIRM-Core does not claim that its Python runtime is Lean-verified.
 
+An audit chain establishes integrity relationships among recorded entries. It does not establish the truth of a request, the correctness of an engine, the identity of an operator, or an external time of creation.
+
 ## 7. Security boundaries
 
 The model provider is an untrusted requester. Every proposed task must pass a strict schema and resource budget. No arbitrary Python execution, shell execution, filesystem access, or provider-proposed executable code is part of the task protocol.
 
-The local HTTP service is loopback-only until production security is implemented. The current service has no authentication, authorization, tenant isolation, quotas, or secure remote deployment configuration.
+The package's own HTTP listener is loopback-only. Any external deployment gateway must independently provide authentication, authorization, TLS, tenant isolation, quotas, and request limits. Audit database files and backups must not be served as static assets or exposed through an HTTP file route.
+
+The audit ledger is local SQLite storage with owner-only file permissions on POSIX systems. Request payload capture is opt-in. Automatic deletion is disabled so that the hash chain is not silently broken. Backups and exports should be stored separately from the service host and access-controlled. The hash chain is not a substitute for a signed remote checkpoint.
 
 ## 8. Planned components
 
@@ -110,5 +127,6 @@ The local HTTP service is loopback-only until production security is implemented
 - model-independent task/run records and replay;
 - cancellation, retries, timeouts, token and cost accounting;
 - reproducible model-only versus model-plus-SIRM-Core benchmarks;
-- remote deployment, authentication, tenant isolation, and production security;
+- security review and conformance testing of any external gateway;
+- authentication, tenant isolation, and production controls for a native remote service;
 - multi-user interface, enterprise packaging, and MCP server.

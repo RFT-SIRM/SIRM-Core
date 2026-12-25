@@ -144,6 +144,30 @@ The request body contains exactly one field. Its value is the canonical ARITHION
 
 The server sends the same UTF-8 bytes to both ARITHION verification paths. The response includes the kernel ID, SHA-256 digest, variable count, assumption count, and both acceptance results.
 
+## Persistent audit behavior
+
+When the HTTP service starts, it opens a SQLite audit ledger. The default location is selected by `SIRM_AUDIT_DB`, `XDG_STATE_HOME`, or `~/.local/state/sirm-core/audit.sqlite3`; `--audit-db` selects an explicit path.
+
+Each POST request reaching the dispatcher is recorded before the HTTP response is returned. This includes successful exact computations, proof-verification outcomes, unsupported operations, contract rejections, malformed JSON, unknown POST endpoints, and oversized bodies. The audit record contains the request digest, response and digest, operation, outcome, evidence label where applicable, engine metadata, execution trace, UTC timestamp, and hash-chain fields.
+
+Request bodies are omitted by default. `--store-payloads` explicitly enables capture of parsed request JSON; use it only with an appropriate data classification and retention policy. The audit database is not exposed over HTTP. Its file and any backups must remain access-controlled.
+
+A configured audit write is mandatory for result release. If the ledger cannot persist an entry, the service returns HTTP 503 with `error_detail.code: AUDIT_PERSISTENCE_FAILED`; it does not return the computed result. The health response reports non-sensitive ledger status without disclosing the database path.
+
+The append-only SQLite ledger uses a SHA-256 hash chain. Verify it with:
+
+```bash
+sirm-core audit verify --db /path/to/audit.sqlite3
+```
+
+Export a verified ledger to a new JSON Lines file with:
+
+```bash
+sirm-core audit export --db /path/to/audit.sqlite3 --output /path/to/audit.jsonl
+```
+
+Automatic per-record deletion is disabled. Retention and secure disposal are operator-managed. The hash chain is tamper-evident, not tamper-proof, and is not a digital signature or an independent timestamp. See [audit ledger policy](audit-ledger.md).
+
 ## Response and trace
 
 A successful computation returns:
@@ -157,4 +181,4 @@ A successful computation returns:
 
 Proof verification returns either `KERNEL_CHECKED` or `CONDITIONALLY_KERNEL_CHECKED`. A computation result is never relabelled as a theorem merely because exact arithmetic was used.
 
-A rejected or unsupported computation returns HTTP 422 with the run trace. Parse and contract errors return HTTP 400 or 413 as appropriate. All JSON error responses include `error_detail`; the previous `error` field is retained for compatibility. Unknown endpoints return 404.
+A rejected or unsupported computation returns HTTP 422 with the run trace. Parse and contract errors return HTTP 400 or 413 as appropriate. Audit persistence failures return HTTP 503. All JSON error responses include `error_detail`; the previous `error` field is retained for compatibility. Unknown endpoints return 404.

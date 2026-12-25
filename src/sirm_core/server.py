@@ -3,16 +3,20 @@
 # Change Date: 2030-12-25
 # Change License: GPL-2.0-or-later
 
-"""Loopback-first HTTP API and local dashboard."""
+"""Loopback-first HTTP API, local dashboard, and persistent audit integration."""
 
 from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
+import hashlib
 import json
+from pathlib import Path
+import uuid
 from typing import Any
 from urllib.parse import urlsplit
 
+from sirm_core.audit import AuditStore, default_audit_path
 from sirm_core.capabilities import capability_document
 from sirm_core.contracts import ContractError, MAX_TASK_BYTES
 from sirm_core.runtime import RuntimeRejected, SIRMRuntime
@@ -141,13 +145,92 @@ def _protocol_error_response(
     )
 
 
+def _request_operation(path: str, body: Any) -> str:
+    clean_path = urlsplit(path).path
+    if clean_path == "/v1/verify/proof-object-v2":
+        return "verify:proof-object-v2"
+    if clean_path == "/v1/compute":
+        if isinstance(body, dict):
+            if body.get("kind") == "matrix":
+                return f"matrix:{body.get('operation', 'unknown')}"
+            if body.get("kind") == "scalar-expression":
+                return "scalar-expression"
+        return "compute"
+    return f"http:{clean_path}"
+
+
+def _audit_response(
+    runtime: SIRMRuntime,
+    path: str,
+    raw_body: bytes,
+    request_body: Any | None,
+    response: tuple[int, bytes, str],
+) -> tuple[int, bytes, str]:
+    """Persist a request outcome before returning it to the HTTP client."""
+    store = getattr(runtime, "audit_store", None)
+    if store is None:
+        return response
+
+    status_code, payload, content_type = response
+    if not content_type.lower().startswith("application/json"):
+        return response
+    try:
+        response_body = json.loads(payload)
+        if request_body is None:
+            request_bytes = raw_body
+        else:
+            request_bytes = json.dumps(
+                request_body,
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        request_sha256 = hashlib.sha256(request_bytes).hexdigest()
+        trace = response_body.get("trace", [])
+        if not isinstance(trace, list):
+            trace = []
+        evidence = response_body.get("evidence")
+        evidence_label = (
+            evidence.get("label") if isinstance(evidence, dict) else None
+        )
+        engine = getattr(runtime.adapter, "engine_metadata", {})
+        store.append(
+            run_id=str(response_body.get("run_id") or uuid.uuid4()),
+            operation=_request_operation(path, request_body),
+            outcome=str(response_body.get("status") or f"HTTP_{status_code}"),
+            evidence_label=evidence_label,
+            request_sha256=request_sha256,
+            response=response_body,
+            trace=trace,
+            engine=engine,
+            request_payload=request_body,
+        )
+    except Exception:
+        # A configured ledger is a mandatory part of the response path. Do not
+        # return a successful result when its corresponding audit write failed.
+        return _protocol_error_response(
+            503,
+            "REJECTED",
+            "audit persistence failed; the result was not released",
+            code="AUDIT_PERSISTENCE_FAILED",
+            phase="audit_persistence",
+            retryable=True,
+        )
+    return response
+
+
 def dispatch_get(path: str, runtime: SIRMRuntime) -> tuple[int, bytes, str]:
     clean_path = urlsplit(path).path
     if clean_path in {"/", "/ui"}:
         html = files("sirm_core").joinpath("ui/index.html").read_bytes()
         return 200, html, "text/html; charset=utf-8"
     if clean_path == "/v1/health":
-        return _json_response(200, runtime.health())
+        health = runtime.health()
+        store = getattr(runtime, "audit_store", None)
+        if store is not None:
+            health["audit"] = store.status()
+        return _json_response(200, health)
     if clean_path == "/v1/capabilities":
         return _json_response(
             200,
@@ -167,31 +250,41 @@ def dispatch_post(
     path: str, raw_body: bytes, runtime: SIRMRuntime
 ) -> tuple[int, bytes, str]:
     clean_path = urlsplit(path).path
+
+    def finish(
+        result: tuple[int, bytes, str], request_body: Any | None = None
+    ) -> tuple[int, bytes, str]:
+        return _audit_response(runtime, path, raw_body, request_body, result)
+
     if len(raw_body) > MAX_HTTP_BODY:
-        return _protocol_error_response(
-            413,
-            "REJECTED",
-            "HTTP request body exceeds size limit",
-            code="HTTP_BODY_LIMIT_EXCEEDED",
-            phase="request_parsing",
+        return finish(
+            _protocol_error_response(
+                413,
+                "REJECTED",
+                "HTTP request body exceeds size limit",
+                code="HTTP_BODY_LIMIT_EXCEEDED",
+                phase="request_parsing",
+            )
         )
     try:
         body = _json_loads(raw_body)
     except ProtocolError as exc:
-        return _protocol_error_response(
-            400,
-            "REJECTED",
-            str(exc),
-            code=exc.code,
-            phase=exc.phase,
-            path=exc.path,
-            retryable=exc.retryable,
+        return finish(
+            _protocol_error_response(
+                400,
+                "REJECTED",
+                str(exc),
+                code=exc.code,
+                phase=exc.phase,
+                path=exc.path,
+                retryable=exc.retryable,
+            )
         )
 
     try:
         if clean_path == "/v1/compute":
             result = runtime.compute(body)
-            return _json_response(200, result)
+            return finish(_json_response(200, result), body)
         if clean_path == "/v1/verify/proof-object-v2":
             if not isinstance(body, dict) or set(body) != {"proof_object"}:
                 raise ContractError(
@@ -200,14 +293,17 @@ def dispatch_post(
                     path="body",
                 )
             result = runtime.verify_proof_object(body["proof_object"])
-            return _json_response(200, result)
-        return _protocol_error_response(
-            404,
-            "NOT_FOUND",
-            "unknown endpoint",
-            code="ENDPOINT_NOT_FOUND",
-            phase="routing",
-            path=clean_path,
+            return finish(_json_response(200, result), body)
+        return finish(
+            _protocol_error_response(
+                404,
+                "NOT_FOUND",
+                "unknown endpoint",
+                code="ENDPOINT_NOT_FOUND",
+                phase="routing",
+                path=clean_path,
+            ),
+            body,
         )
     except RuntimeRejected as exc:
         detail = _error_detail(
@@ -218,7 +314,7 @@ def dispatch_post(
             retryable=exc.retryable,
             capability_id=exc.capability_id,
         )
-        return _json_response(
+        result = _json_response(
             422,
             {
                 "run_id": exc.run_id,
@@ -229,15 +325,19 @@ def dispatch_post(
                 "trace": exc.trace,
             },
         )
+        return finish(result, body)
     except ContractError as exc:
-        return _protocol_error_response(
-            400,
-            "REJECTED",
-            str(exc),
-            code=exc.code,
-            phase=exc.phase,
-            path=exc.path,
-            retryable=exc.retryable,
+        return finish(
+            _protocol_error_response(
+                400,
+                "REJECTED",
+                str(exc),
+                code=exc.code,
+                phase=exc.phase,
+                path=exc.path,
+                retryable=exc.retryable,
+            ),
+            body,
         )
 
 
@@ -262,17 +362,17 @@ def create_handler(runtime: SIRMRuntime):
         def do_POST(self) -> None:
             content_type = self.headers.get("Content-Type", "")
             if not content_type.lower().startswith("application/json"):
-                self._write(
-                    _protocol_error_response(
-                        415,
-                        "REJECTED",
-                        "Content-Type must be application/json",
-                        code="UNSUPPORTED_MEDIA_TYPE",
-                        phase="request_parsing",
-                        path="Content-Type",
-                    )
+                result = _protocol_error_response(
+                    415,
+                    "REJECTED",
+                    "Content-Type must be application/json",
+                    code="UNSUPPORTED_MEDIA_TYPE",
+                    phase="request_parsing",
+                    path="Content-Type",
                 )
+                self._write(_audit_response(runtime, self.path, b"", None, result))
                 return
+            body = b""
             try:
                 length_text = self.headers.get("Content-Length")
                 if length_text is None:
@@ -290,15 +390,14 @@ def create_handler(runtime: SIRMRuntime):
                         path="Content-Length",
                     ) from exc
                 if length < 0 or length > MAX_HTTP_BODY:
-                    self._write(
-                        _protocol_error_response(
-                            413,
-                            "REJECTED",
-                            "HTTP request body exceeds size limit",
-                            code="HTTP_BODY_LIMIT_EXCEEDED",
-                            phase="request_parsing",
-                        )
+                    result = _protocol_error_response(
+                        413,
+                        "REJECTED",
+                        "HTTP request body exceeds size limit",
+                        code="HTTP_BODY_LIMIT_EXCEEDED",
+                        phase="request_parsing",
                     )
+                    self._write(_audit_response(runtime, self.path, b"", None, result))
                     return
                 body = self.rfile.read(length)
                 if len(body) != length:
@@ -309,27 +408,25 @@ def create_handler(runtime: SIRMRuntime):
                     )
                 self._write(dispatch_post(self.path, body, runtime))
             except ProtocolError as exc:
-                self._write(
-                    _protocol_error_response(
-                        400,
-                        "REJECTED",
-                        str(exc),
-                        code=exc.code,
-                        phase=exc.phase,
-                        path=exc.path,
-                        retryable=exc.retryable,
-                    )
+                result = _protocol_error_response(
+                    400,
+                    "REJECTED",
+                    str(exc),
+                    code=exc.code,
+                    phase=exc.phase,
+                    path=exc.path,
+                    retryable=exc.retryable,
                 )
+                self._write(_audit_response(runtime, self.path, body, None, result))
             except OSError as exc:
-                self._write(
-                    _protocol_error_response(
-                        400,
-                        "REJECTED",
-                        str(exc),
-                        code="HTTP_IO_ERROR",
-                        phase="request_read",
-                    )
+                result = _protocol_error_response(
+                    400,
+                    "REJECTED",
+                    str(exc),
+                    code="HTTP_IO_ERROR",
+                    phase="request_read",
                 )
+                self._write(_audit_response(runtime, self.path, body, None, result))
 
         def log_message(self, format: str, *args: Any) -> None:
             print("HTTP:", format % args)
@@ -337,17 +434,27 @@ def create_handler(runtime: SIRMRuntime):
     return SIRMRequestHandler
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
+def serve(
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    *,
+    audit_db: str | Path | None = None,
+    store_payloads: bool = False,
+) -> None:
     if host not in {"127.0.0.1", "::1", "localhost"}:
         raise ValueError(
             "remote binding is not implemented in v0.1; the service has no "
             "authentication or tenant isolation and must remain on loopback"
         )
+    audit_path = Path(audit_db).expanduser() if audit_db is not None else default_audit_path()
+    audit_store = AuditStore(audit_path, store_payloads=store_payloads)
     runtime = SIRMRuntime()
+    runtime.audit_store = audit_store
     server = ThreadingHTTPServer((host, port), create_handler(runtime))
     print(f"SIRM-Core API: http://{host}:{port}/v1/health")
     print(f"SIRM-Core capabilities: http://{host}:{port}/v1/capabilities")
     print(f"SIRM-Core dashboard: http://{host}:{port}/")
+    print("Audit ledger: enabled (request payload capture is " + ("enabled" if store_payloads else "disabled") + ").")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()
