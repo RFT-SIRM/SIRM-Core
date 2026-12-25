@@ -589,7 +589,6 @@ class AuditStore:
                 "sqlite_user_version": SCHEMA_VERSION,
                 "max_bytes": self.max_bytes,
                 "max_entry_bytes": MAX_ENTRY_BYTES,
-                "payload_capture_enabled_at_backup": self.store_payloads,
                 "request_payloads_present": payloads_present,
             }
             _write_exclusive(
@@ -674,10 +673,9 @@ class AuditStore:
             raise AuditStoreError("backup manifest contains an unsupported SQLite schema version")
         if manifest_data.get("max_entry_bytes") != MAX_ENTRY_BYTES:
             raise AuditStoreError("backup manifest contains an unsupported entry-size limit")
-        capture_enabled = manifest_data.get("payload_capture_enabled_at_backup")
         payloads_present_expected = manifest_data.get("request_payloads_present")
-        if not isinstance(capture_enabled, bool) or not isinstance(payloads_present_expected, bool):
-            raise AuditStoreError("backup manifest contains invalid payload-capture metadata")
+        if not isinstance(payloads_present_expected, bool):
+            raise AuditStoreError("backup manifest contains invalid payload-presence metadata")
         configured_limit = manifest_data.get("max_bytes", DEFAULT_MAX_BYTES)
         if (
             isinstance(configured_limit, bool)
@@ -688,7 +686,7 @@ class AuditStore:
 
         store = cls(
             database,
-            store_payloads=capture_enabled,
+            store_payloads=False,
             create=False,
             max_bytes=configured_limit,
             verify_on_open=True,
