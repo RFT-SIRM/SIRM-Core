@@ -127,7 +127,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     serve_parser.add_argument("--host", default="127.0.0.1")
     serve_parser.add_argument("--port", type=int, default=8765)
-    serve_parser.add_argument("--allow-remote", action="store_true")
 
     verify_parser = subparsers.add_parser(
         "verify-proof", help="verify a canonical ARITHION proof-object v2 file"
@@ -157,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "serve":
             if not 1 <= args.port <= 65535:
                 raise ValueError("port must be between 1 and 65535")
-            serve(args.host, args.port, args.allow_remote)
+            serve(args.host, args.port)
             return 0
 
         if args.command == "verify-proof":
