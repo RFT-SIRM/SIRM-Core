@@ -101,3 +101,48 @@ def test_unknown_expression_operation_is_rejected():
     }
     with pytest.raises(RuntimeRejected, match="unsupported scalar expression"):
         SIRMRuntime().compute(task)
+
+
+
+def test_exact_gaussian_scalar_expression():
+    task = {
+        "kind": "scalar-expression",
+        "field": "Q(i)",
+        "expression": {
+            "op": "gq",
+            "real": q(1, 2),
+            "imag": q(3, 4),
+        },
+    }
+    response = SIRMRuntime().compute(task)
+    assert response["status"] == "EXACT_COMPUTATION"
+    assert response["result"]["value"] == {
+        "real": q(1, 2),
+        "imag": q(3, 4),
+    }
+
+
+def test_exact_matrix_addition():
+    task = {
+        "kind": "matrix",
+        "operation": "add",
+        "field": "Q",
+        "left": [[q(1, 3), q(1, 2)]],
+        "right": [[q(2, 3), q(1, 2)]],
+    }
+    response = SIRMRuntime().compute(task)
+    assert response["result"]["value"]["rows"] == [[q(1), q(1)]]
+
+
+def test_scalar_subtraction_is_exact():
+    task = {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {
+            "op": "sub",
+            "left": {"op": "q", "numerator": "3", "denominator": "4"},
+            "right": {"op": "q", "numerator": "1", "denominator": "2"},
+        },
+    }
+    response = SIRMRuntime().compute(task)
+    assert response["result"]["value"] == q(1, 4)
