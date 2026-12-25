@@ -166,7 +166,7 @@ Export a verified ledger to a new JSON Lines file with:
 sirm-core audit export --db /path/to/audit.sqlite3 --output /path/to/audit.jsonl
 ```
 
-Automatic per-record deletion is disabled. Retention and secure disposal are operator-managed. The hash chain is tamper-evident, not tamper-proof, and is not a digital signature or an independent timestamp. See [audit ledger policy](audit-ledger.md).
+Automatic per-record deletion is disabled. Retention and secure disposal are operator-managed. Verified SQLite online backup is available through `sirm-core audit backup --db PATH --output PATH`; it creates an additional snapshot and sidecar SHA-256 manifest without truncating the active ledger. Verify it with `sirm-core audit verify-backup --db PATH` before moving or restoring it. Restoration preserves the original sequence and chain tip. The manifest is an unkeyed checksum, not a signature. Scheduled rotation, external checkpoints, and disaster-recovery automation remain unimplemented. The hash chain is tamper-evident, not tamper-proof, and is not a digital signature or an independent timestamp. See [audit ledger policy](audit-ledger.md).
 
 ## Response and trace
 
