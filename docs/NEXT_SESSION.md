@@ -15,7 +15,7 @@ Read this file before making repository changes.
 
 - Repository: `RFT-SIRM/SIRM-Core`
 - Default branch: `main`
-- Main HEAD: `558130de1f848cb7c3b96a5e7d0d072d915a080f`
+- Base main checkpoint before the handoff refresh: `558130de1f848cb7c3b96a5e7d0d072d915a080f`
 - Merged work:
   - PR [#1](https://github.com/RFT-SIRM/SIRM-Core/pull/1): capability registry and structured API errors.
   - PR [#2](https://github.com/RFT-SIRM/SIRM-Core/pull/2): documentation aligned with implemented capability behavior.
@@ -26,10 +26,11 @@ Read this file before making repository changes.
   - PR [#8](https://github.com/RFT-SIRM/SIRM-Core/pull/8): adversarial benchmark hardening: attempt-level false-acceptance accounting, result/evidence leakage checks on refusals, source-reference validation to exact symbol/heading, deliberately false proof premise, and accurate source checkout metadata.
   - PR [#9](https://github.com/RFT-SIRM/SIRM-Core/pull/9): current handoff documentation refresh.
   - PR [#10](https://github.com/RFT-SIRM/SIRM-Core/pull/10): on-demand SQLite online backups, sidecar SHA-256 manifest, full-chain backup verification, CLI backup/verify commands, and restore-continuity tests.
-- Current main acceptance: [CI run #51805682871](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51805682871), success on Python 3.11 and 3.13. Both jobs passed compilation, the complete test suite, deterministic demo, adversarial benchmark, and benchmark artifact upload.
-- Current benchmark artifacts:
-  - Python 3.11: artifact `17855019971`, SHA-256 `ad1af008207f8ad0329dfb7237842f4cae8a9a4d4091071f881780d46008443b`.
-  - Python 3.13: artifact `17856296444`, SHA-256 `bb616f8b6b0c37fd49c731e819fcc2d9b5b3bb55948a4b942b3c2fc5e9b70b3a`.
+  - PR [#12](https://github.com/RFT-SIRM/SIRM-Core/pull/12): refreshed handoff with the verified backup workflow and current 18-case benchmark baseline.
+- Current main acceptance at this checkpoint: [CI run #51805870222](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51805870222), success on the exact main commit `eafa1ebe76f2be37184ea28e3963928fc988948d`. Both Python 3.11 and 3.13 jobs passed compilation, the complete test suite, deterministic demo, adversarial benchmark, and benchmark artifact upload.
+- Current benchmark artifacts from run #51805870222:
+  - Python 3.11: artifact `17855404769`.
+  - Python 3.13: artifact `17855788985`.
   - Both expire 2027-01-24. These are CI artifacts, not permanent archival records.
 - Check live main, open PRs, workflow runs, and exact branch SHAs before any subsequent work.
 
