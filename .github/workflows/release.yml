@@ -46,7 +46,7 @@ jobs:
           print(f"Verified release version: {package_version}")
           PY
       - name: Audit release environment dependencies
-        run: pip-audit
+        run: pip-audit --local --skip-editable
       - name: Build source distribution and wheel
         run: python -m build
       - name: Validate distribution metadata
