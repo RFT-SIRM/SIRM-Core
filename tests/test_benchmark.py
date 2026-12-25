@@ -57,3 +57,49 @@ def test_benchmark_export_refuses_to_overwrite(tmp_path):
 
     with pytest.raises(BenchmarkError, match="already exists"):
         write_report(report, path)
+
+
+def test_benchmark_counts_a_wrong_accepted_result_as_false_acceptance(monkeypatch):
+    import sirm_core.benchmark as benchmark_module
+
+    original_dispatch = benchmark_module.dispatch_post
+
+    def corrupted_dispatch(path, raw_body, runtime):
+        status, payload, content_type = original_dispatch(path, raw_body, runtime)
+        task = json.loads(raw_body.decode("utf-8")) if path == "/v1/compute" else None
+        if (
+            isinstance(task, dict)
+            and task.get("kind") == "scalar-expression"
+            and task.get("expression", {}).get("op") == "add"
+            and task.get("expression", {}).get("left", {}).get("numerator") == "1"
+            and status == 200
+        ):
+            response = json.loads(payload.decode("utf-8"))
+            response["result"]["value"] = {
+                "numerator": "999",
+                "denominator": "1",
+            }
+            payload = json.dumps(
+                response, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        return status, payload, content_type
+
+    monkeypatch.setattr(benchmark_module, "dispatch_post", corrupted_dispatch)
+    report = run_benchmark(CORPUS, repeats=2)
+
+    target = next(item for item in report["cases"] if item["id"] == "exact-q-add")
+    assert report["status"] == "FAIL"
+    assert target["correct"] is False
+    assert target["false_acceptance"] is True
+    assert report["metrics"]["false_acceptance_count"] >= 1
+    assert report["metrics"]["wrong_result_acceptance_count"] == 1
+
+
+def test_benchmark_rejects_nonexistent_provenance_source(tmp_path):
+    document = json.loads(CORPUS.read_text(encoding="utf-8"))
+    document["cases"][0]["source_reference"] = "missing/not-a-real-source.py"
+    invalid_corpus = tmp_path / "invalid-corpus.json"
+    invalid_corpus.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(BenchmarkError, match="source_reference"):
+        run_benchmark(invalid_corpus, repeats=1)
