@@ -66,3 +66,18 @@ def test_release_versions_are_synchronized_across_package_and_archives():
     assert metadata["project"]["dependencies"] == [
         "arithion-core @ git+https://github.com/RFT-SIRM/ARITHION.git@57f6454d4caecd32f795beae703561c881d8bdf8"
     ]
+    release_tools = metadata["project"]["optional-dependencies"]["release"]
+    assert any(item.startswith("build>=") for item in release_tools)
+    assert any(item.startswith("twine>=") for item in release_tools)
+    assert any(item.startswith("pip-audit>=") for item in release_tools)
+    supported_versions = {
+        item for item in metadata["project"]["classifiers"]
+        if item.startswith("Programming Language :: Python :: 3.")
+    }
+    assert supported_versions == {
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
+        "Programming Language :: Python :: 3.15",
+    }
