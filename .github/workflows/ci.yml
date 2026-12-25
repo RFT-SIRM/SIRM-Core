@@ -29,7 +29,7 @@ jobs:
       - name: Run deterministic demonstration
         run: python -m sirm_core demo --json
       - name: Run adversarial benchmark
-        run: make benchmark
+        run: python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2 --output benchmark-report.json
       - name: Archive benchmark report
         uses: actions/upload-artifact@v4
         with:
