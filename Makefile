@@ -1,7 +1,7 @@
 .PHONY: install test compile demo benchmark check build clean
 
 install:
-	python -m pip install --editable ".[test]"
+	python -m pip install --editable ".[test,release]"
 
 test:
 	python -m pytest -q
