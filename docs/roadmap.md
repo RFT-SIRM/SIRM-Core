@@ -74,7 +74,8 @@ Acceptance: no superiority claims without matched, reproducible comparisons. Fai
 - [ ] Native remote listener authentication, authorization, tenant isolation, quotas, and ingress controls.
 - [x] Local audit database file permissions, payload minimization, startup integrity verification, capacity limits, fail-closed persistence, and manual verified backups/restores.
 - [ ] Scheduled backup retention/rotation, encrypted backup automation, externally authenticated checkpoints, and operational disaster-recovery drills.
-- [ ] SBOM, dependency scanning, vulnerability scanning, and reproducible builds.
+- [x] CodeQL Python static-analysis workflow and pip-audit dependency vulnerability scan in the package pipeline.
+- [ ] SBOM generation, reproducible-build verification, and signed provenance.
 - [ ] Load, soak, fault-injection, and recovery testing.
 - [ ] Documented logging, privacy, and retention policy for each deployed environment.
 
