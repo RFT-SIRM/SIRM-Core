@@ -159,6 +159,7 @@ def test_deep_json_is_rejected_by_expression_depth_limit():
 
     status, payload, _ = dispatch_post("/v1/compute", raw, SIRMRuntime())
 
+    assert status in {400, 422}
     data = json.loads(payload)
     assert data["status"] == "REJECTED"
     if status == 400:
@@ -168,4 +169,4 @@ def test_deep_json_is_rejected_by_expression_depth_limit():
         # Others parse it and then reject it at the AST depth budget.
         assert data["error_detail"]["code"] == "EXPRESSION_DEPTH_EXCEEDED"
     else:
-        pytest.fail(f"unexpected HTTP status for deeply nested input: {status}")
+        assert data["error_detail"]["code"] == "EXPRESSION_DEPTH_EXCEEDED"
