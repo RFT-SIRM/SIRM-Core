@@ -5,7 +5,9 @@ import pytest
 from arithion.core.proof_kernel_v2 import (
     Assume,
     Equality,
+    Normalize,
     ProofContext,
+    QAdd,
     QConst,
     QVar,
     Rational,
@@ -51,3 +53,23 @@ def test_modified_proof_object_is_rejected():
 def test_non_string_proof_object_is_rejected():
     with pytest.raises(RuntimeRejected, match="canonical JSON string"):
         SIRMRuntime().verify_proof_object({"not": "a string"})
+
+
+
+def test_unconditional_proof_gets_unconditional_kernel_label():
+    context = ProofContext()
+    proof = Normalize(
+        QAdd(
+            QConst(Rational(1, 6)),
+            QConst(Rational(1, 6)),
+        ),
+        QConst(Rational(1, 3)),
+        Rational(1, 3),
+    )
+    proof_object = dumps_proof(context, proof).decode("utf-8")
+    response = SIRMRuntime().verify_proof_object(proof_object)
+
+    assert response["status"] == "KERNEL_CHECKED"
+    assert response["evidence"]["assumption_count"] == 0
+    assert response["evidence"]["primary_checker"] == "ACCEPTED"
+    assert response["evidence"]["independent_verifier"] == "ACCEPTED"
