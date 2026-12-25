@@ -101,7 +101,7 @@ The initial SIRM-Core implementation is a working mathematical runtime, not a mo
 - **Privacy default:** request bodies are not stored unless `--store-payloads` is explicitly enabled; request digests, responses, engine metadata, and traces are stored.
 - **Fail-closed audit writes:** when a configured ledger cannot be written, the API returns `503 AUDIT_PERSISTENCE_FAILED` and does not release the computed result.
 - **Capability registry:** `GET /v1/capabilities` serves a versioned inventory of implemented operations. Recognized but unavailable operations return `UNSUPPORTED` and are never executed.
-- **Release-quality checks:** CI on Python 3.11–3.15, exact/adversarial tests, package build and metadata validation, isolated wheel installation, dependency vulnerability audit, and reproducible benchmark artifacts.
+- **Release-quality checks:** CI on Python 3.11–3.15, exact/adversarial tests, CodeQL static analysis, package build and metadata validation, isolated wheel installation, dependency vulnerability audit, and benchmark artifacts.
 
 ## Evidence is classified, not advertised
 
