@@ -166,6 +166,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     audit_export_parser.add_argument("--db", type=Path, required=True)
     audit_export_parser.add_argument("--output", type=Path, required=True)
+    audit_backup_parser = audit_subparsers.add_parser(
+        "backup", help="create a verified SQLite snapshot and SHA-256 manifest"
+    )
+    audit_backup_parser.add_argument("--db", type=Path, required=True)
+    audit_backup_parser.add_argument("--output", type=Path, required=True)
+    audit_verify_backup_parser = audit_subparsers.add_parser(
+        "verify-backup", help="verify a backup file, manifest, and complete hash chain"
+    )
+    audit_verify_backup_parser.add_argument("--db", type=Path, required=True)
+    audit_verify_backup_parser.add_argument("--manifest", type=Path, default=None)
 
     benchmark_parser = subparsers.add_parser(
         "benchmark", help="run the versioned exactness and adversarial benchmark corpus"
@@ -231,17 +241,26 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if report["status"] == "PASS" else 2
 
         if args.command == "audit":
-            # Verification/export must open even a damaged ledger so that the
-            # CLI can report the integrity failure instead of masking it.
-            store = AuditStore(args.db, create=False, verify_on_open=False)
             if args.audit_action == "verify":
+                # Diagnostic mode must open a damaged ledger to report its errors.
+                store = AuditStore(args.db, create=False, verify_on_open=False)
                 report = store.verify()
                 print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
                 return 0 if report["valid"] else 2
             if args.audit_action == "export":
+                store = AuditStore(args.db, create=False, verify_on_open=False)
                 count = store.export_jsonl(args.output)
                 print(json.dumps({"exported_entries": count, "output": str(args.output)}))
                 return 0
+            if args.audit_action == "backup":
+                store = AuditStore(args.db, create=False)
+                report = store.backup_verified(args.output)
+                print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+                return 0
+            if args.audit_action == "verify-backup":
+                report = AuditStore.verify_backup(args.db, args.manifest)
+                print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+                return 0 if report["valid"] else 2
 
     except (RuntimeRejected, OSError, ValueError, RuntimeError) as exc:
         print(f"SIRM-Core error: {exc}", file=sys.stderr)

@@ -88,7 +88,7 @@ flowchart TD
 - `GET /v1/capabilities`: versioned capability inventory and active resource limits, served from the same registry used to derive health capability identifiers;
 - `GET /`: browser dashboard;
 - CLI: deterministic demonstration, HTTP service, and proof-object file verification;
-- audit CLI: integrity verification and JSONL export of the append-only audit ledger.
+- audit CLI: integrity verification, JSONL export, verified SQLite online backup, and backup verification before restore.
 
 The capability inventory contains the implemented scalar operations add/subtract/multiply/negate over Q and Q(i), matrix add/multiply/trace over Q and Q(i), and proof-object v2 dual verification. Recognized but unavailable scalar operations (`div`, `pow_int`) and matrix operations (`det`, `commutator`) are not advertised as implemented; valid requests for them return `UNSUPPORTED` and are not executed.
 
