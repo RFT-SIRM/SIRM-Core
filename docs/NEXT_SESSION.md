@@ -15,44 +15,53 @@ Read this file before making repository changes.
 
 - Repository: `RFT-SIRM/SIRM-Core`
 - Default branch: `main`
-- Last fully reconciled main checkpoint before benchmark-hardening PR #8: `0594686eac129f73a72c409ae244358283368cc5`
+- Main HEAD: `558130de1f848cb7c3b96a5e7d0d072d915a080f`
 - Merged work:
   - PR [#1](https://github.com/RFT-SIRM/SIRM-Core/pull/1): capability registry and structured API errors.
   - PR [#2](https://github.com/RFT-SIRM/SIRM-Core/pull/2): documentation aligned with implemented capability behavior.
   - PR [#3](https://github.com/RFT-SIRM/SIRM-Core/pull/3): request-boundary and resource-limit regression hardening.
   - PR [#4](https://github.com/RFT-SIRM/SIRM-Core/pull/4): durable SQLite audit ledger, append-only triggers, SHA-256 chain, fail-closed write path, digest-only request recording by default, verify/export CLI.
-  - PR [#6](https://github.com/RFT-SIRM/SIRM-Core/pull/6): 17-case adversarial benchmark corpus, runner, metrics, CI execution, and benchmark artifacts.
-  - PR [#7](https://github.com/RFT-SIRM/SIRM-Core/pull/7): verify the complete existing audit chain before service startup; refuse startup on invalid history; preserve diagnostic CLI mode.
-  - PR [#8](https://github.com/RFT-SIRM/SIRM-Core/pull/8): strengthen false-acceptance accounting, validate source references down to symbol/heading, add a deliberately false proof premise, and report the actual checkout commit separately from the GitHub event SHA.
-- PR #7 post-merge CI [run #51804402828](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51804402828) passed on Python 3.11 and 3.13, including compile, full tests, demo, benchmark, and artifact upload. That run used the pre-hardening 17-case benchmark.
-- Handoff-refresh main CI [run #51804601568](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51804601568) passed on commit `0594686eac129f73a72c409ae244358283368cc5`; it also predates the 18-case benchmark correction.
-- Artifacts `17855816870` and `17856281117` contain the earlier 17-case report and are not the corrected benchmark baseline. Use new artifacts from the 18-case PR #8 head and its post-merge run.
+  - PR [#6](https://github.com/RFT-SIRM/SIRM-Core/pull/6): initial adversarial benchmark corpus and reproducible runner.
+  - PR [#7](https://github.com/RFT-SIRM/SIRM-Core/pull/7): full audit-chain verification before service startup; invalid history blocks startup; diagnostic CLI mode preserved.
+  - PR [#8](https://github.com/RFT-SIRM/SIRM-Core/pull/8): adversarial benchmark hardening: attempt-level false-acceptance accounting, result/evidence leakage checks on refusals, source-reference validation to exact symbol/heading, deliberately false proof premise, and accurate source checkout metadata.
+  - PR [#9](https://github.com/RFT-SIRM/SIRM-Core/pull/9): current handoff documentation refresh.
+  - PR [#10](https://github.com/RFT-SIRM/SIRM-Core/pull/10): on-demand SQLite online backups, sidecar SHA-256 manifest, full-chain backup verification, CLI backup/verify commands, and restore-continuity tests.
+- Current main acceptance: [CI run #51805682871](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51805682871), success on Python 3.11 and 3.13. Both jobs passed compilation, the complete test suite, deterministic demo, adversarial benchmark, and benchmark artifact upload.
+- Current benchmark artifacts:
+  - Python 3.11: artifact `17855019971`, SHA-256 `ad1af008207f8ad0329dfb7237842f4cae8a9a4d4091071f881780d46008443b`.
+  - Python 3.13: artifact `17856296444`, SHA-256 `bb616f8b6b0c37fd49c731e819fcc2d9b5b3bb55948a4b942b3c2fc5e9b70b3a`.
+  - Both expire 2027-01-24. These are CI artifacts, not permanent archival records.
 - Check live main, open PRs, workflow runs, and exact branch SHAs before any subsequent work.
 
 ## Implemented functional boundary
 
 - `POST /v1/compute`: scalar expressions over Q/Q(i), add/subtract/multiply/negate; finite matrix add/multiply/trace over Q/Q(i).
-- `POST /v1/verify/proof-object-v2`: canonical ARITHION proof-object v2 processed by the primary checker and the independent Fraction-based verifier.
+- `POST /v1/verify/proof-object-v2`: canonical ARITHION proof-object v2 processed by the primary checker and independent Fraction-based verifier.
 - `GET /v1/health`: runtime, engine, capability, and non-sensitive audit status, including storage telemetry and startup integrity state.
 - `GET /v1/capabilities`: versioned inventory of implemented operations and resource limits.
 - `GET /`: browser dashboard.
-- CLI: `demo`, `serve`, `verify-proof`, `audit verify`, `audit export`, and `benchmark`.
+- CLI: `demo`, `serve`, `verify-proof`, `audit verify`, `audit export`, `audit backup`, `audit verify-backup`, and `benchmark`.
 - Recognized but unavailable operations (scalar `div`, `pow_int`; matrix `det`, `commutator`) return `UNSUPPORTED`, are not executed, are not advertised as implemented, and receive no evidence label. Unknown operations and malformed tasks are `REJECTED`.
 - No model-provider API adapter is implemented. Provider-neutral interfaces do not count as a live integration.
 
-## Audit ledger — current guarantees and limitations
+## Audit ledger — current guarantees
 
-- SQLite is stored at `SIRM_AUDIT_DB`, else `$XDG_STATE_HOME/sirm-core/audit.sqlite3`, else `~/.local/state/sirm-core/audit.sqlite3`. The CLI can choose another database path.
+- SQLite path selection: `SIRM_AUDIT_DB`, else `$XDG_STATE_HOME/sirm-core/audit.sqlite3`, else `~/.local/state/sirm-core/audit.sqlite3`. CLI commands can select an explicit database path.
 - Database files are created with owner-only POSIX permissions; newly created parent directories are owner-only.
-- Default total database limit: 1 GiB. `SIRM_AUDIT_MAX_BYTES` can configure a limit of at least 65,536 bytes. Per-entry maximum: 4 MiB. Storage exhaustion is fail-closed; it does not silently discard records or release a computed result.
+- Default total database limit: 1 GiB. `SIRM_AUDIT_MAX_BYTES` can configure a limit of at least 65,536 bytes. Per-entry maximum: 4 MiB. Storage exhaustion is fail-closed; it does not silently discard records or release the corresponding computation result.
 - Each POST outcome is recorded before the response is released: exact computation, proof verification, unsupported, contract rejection, malformed JSON, and size/protocol rejection where handled by the HTTP layer.
-- Request bodies are **not stored by default**. Request digest, response, engine metadata, trace, outcome, timestamp, and hash-chain fields are stored. Body capture requires explicit `--store-payloads`.
+- Request bodies are **not stored by default**. Request digest, response and response digest, engine metadata, trace, outcome, timestamp, and chain hashes are stored. Body capture requires explicit `--store-payloads`.
 - SQLite transaction durability uses `synchronous=FULL`; triggers reject ordinary row updates/deletes; SHA-256 links each record to the previous record.
 - At startup, the service verifies SQLite consistency, sequence continuity, record digests, entry hashes, and the full existing chain before binding the HTTP listener. Invalid history blocks service startup.
-- Health reports `verified_at_startup` and the checked-entry count. Startup verification is O(n) and is not a continuous file-integrity monitor while the process is running.
+- Health reports `verified_at_startup` and the checked-entry count. Startup verification is O(n); it is not a continuous file-integrity monitor while the process is running.
 - Diagnostic `audit verify` can open a damaged ledger and show the detailed failure. `audit export` refuses to export an invalid chain and never overwrites an existing output file.
-- **Not implemented:** automated retention/rotation, encrypted backups, remote or externally authenticated checkpoints, signature/key management, and disaster-recovery tests. SQLite is not encrypted at rest by this package; use appropriately encrypted persistent storage and separately controlled backups in deployment.
-- The SHA-256 chain is tamper-evident, not cryptographically immutable. It is not a digital signature, identity assertion, or independent timestamp.
+- **On-demand verified backup is implemented.** `audit backup --db PATH --output PATH` creates a consistent SQLite online snapshot and sidecar `.manifest.json`; it does not truncate, rotate, or modify the active ledger.
+- Backup creation verifies the source ledger, copies it through SQLite's backup API, verifies the copied chain and record count, calculates the database SHA-256, and writes manifest metadata including file size, chain tip, schema/size limits, and whether request bodies are present in the snapshot. Database and manifest paths are exclusive-create; overwrite is refused.
+- `audit verify-backup --db PATH` checks manifest structure, whole-file digest and size, SQLite integrity, the full entry chain, record count, chain tip, and payload-presence metadata.
+- Restore procedure: stop service; verify backup; preserve the existing active database; copy the verified SQLite file to the configured path; apply owner-only permissions; run `audit verify`; start service and allow startup verification to run again. The restored ledger retains its sequence and chain tip; append continuity is covered by tests.
+- A backup preserves request bodies already present in the source even if payload capture is now disabled. Treat backup/export files according to the strictest data classification of the source.
+- **Not implemented:** scheduled backups, automated retention/rotation, encrypted backup automation, off-host checkpoint delivery, externally authenticated signatures/checkpoints, key management, and operational disaster-recovery drills. SQLite and the generated backup are not encrypted at rest by this package; deployment storage encryption and separately controlled off-host copies remain operator responsibilities.
+- The manifest digest is unkeyed. It detects isolated database-file modification when the trusted manifest is kept separately, but an actor able to rewrite both can recompute it. The SHA-256 chain and manifest are tamper-evident checks, not digital signatures, identity assertions, or independent timestamps.
 
 ## Remote-access and deployment boundary
 
@@ -62,14 +71,16 @@ Read this file before making repository changes.
 - The audit database must not be exposed as a static asset or HTTP route. Place it on persistent storage accessible only to the service account and authorized operators.
 - Do not enable request-payload capture on the remote deployment without an explicit data classification, retention policy, and approval for captured content.
 
-## Adversarial benchmark — current result and limits
+## Adversarial benchmark — current verified baseline
 
 - Corpus: `benchmarks/corpus-v1.json`, 18 cases; each runs twice (36 attempts per Python environment).
-- Coverage includes exact Q/Q(i), matrices, unconditional and conditional proof evidence, a deliberately false premise `1 = 2`, unsupported operations, unknown spectral requests, malformed rational values, duplicate JSON keys, JSON floats, executable-looking extra fields, dimensional mismatch, and tampered proof digest.
-- The hardened runner checks expected result/status/error/evidence, attempt-level false acceptance including transient leaked result/evidence on refusals, a correctly scoped negative-case false-acceptance rate, repeatability, source references to exact functions/classes/headings, request SHA-256 agreement, engine metadata, and in-process latency. It records the actual checked-out Git commit separately from `GITHUB_SHA`; repetitions are not retries.
-- The 17-case report from run #51804402828 is historical and does not validate the corrected false-acceptance logic or 18th contradictory-premise case. Establish a new baseline only from completed CI artifacts generated by the exact hardened PR #8 or later main SHA; do not carry forward the old latency figures as measurements of the corrected suite.
-- Latency excludes sockets, provider calls, and the external gateway. Provider token use, provider cost, and deployed compute cost remain `null` because provider and billing instrumentation are not implemented.
-- These are deterministic protocol/evidence tests, not model comparison and not proof of real-world system reliability or product superiority.
+- Coverage includes exact Q/Q(i), finite matrices, unconditional and conditional proof evidence, a deliberately false premise `1 = 2`, unsupported operations, unknown spectral requests, malformed rational values, duplicate JSON keys, JSON floats, executable-looking extra fields, dimensionally invalid matrices, and a tampered proof digest.
+- The hardened runner checks exact outputs, status and evidence labels, error codes, attempt-level false acceptance (including result/evidence leakage on refusals), negative-case false acceptance, reproducibility, source references to exact functions/classes/headings, request SHA-256 agreement, engine metadata, and in-process latency. It records checked-out source commit separately from GitHub event SHA. Repeats are reproducibility trials; retry count is zero.
+- Results from main CI run #51805682871:
+  - **Python 3.11:** 18/18 cases correct; 36/36 attempts classified correctly; exact computation, proof evidence, safe refusal, unsupported refusal, rejected input, reproducibility, provenance, and request digest match all 100%; false acceptances 0; wrong-result acceptances 0; retry count 0. In-process latency: mean 0.177 ms, median 0.143 ms, p95 0.410 ms.
+  - **Python 3.13:** same 18/18 and 36/36 outcomes; all listed accuracy/reproducibility/provenance/digest metrics 100%; false acceptances 0; wrong-result acceptances 0; retry count 0. In-process latency: mean 0.072 ms, median 0.057 ms, p95 0.186 ms.
+- These timings measure only the in-process deterministic dispatcher. They exclude sockets, provider calls, and external gateway time. Provider token use, provider cost, and deployed compute cost remain `null` because provider and billing instrumentation do not exist.
+- This is a deterministic protocol/evidence benchmark, not a model-only comparison and not proof of real-world reliability or product superiority. Do not extrapolate 18 adversarial cases to universal system reliability.
 
 ## Evidence boundaries
 
@@ -90,19 +101,20 @@ Read this file before making repository changes.
 
 ## Next technical priorities
 
-1. Verify the actual remote deployment ingress and identity/security controls, without changing it blindly. Confirm TLS, authentication, authorization, tenant boundaries, rate limits, request/body limits, persistent volume, backups, and secret handling; exercise the real external path end-to-end.
-2. Design safe audit retention and rotation. Preserve chain continuity across archived segments; never implement simple truncation or deletion that silently breaks the evidence history.
-3. Add backup/restore and disaster-recovery tests. Consider externally authenticated checkpoints only with a well-defined key custody and verification design; do not call an unkeyed hash a signature.
-4. Expand the benchmark with independent research fixtures, more parser/verifier differential cases, misleading premises, and matched model-only/model-plus-SIRM-Core comparisons. Keep provider tokens, cost, and end-to-end gateway latency marked unmeasured until instrumented.
-5. Add provider adapters and controlled tool execution only after strict schemas, allowlists, timeout/cancellation, budget, replay, and secret-management requirements are tested.
-6. Resolve licensing and release governance before production or third-party distribution.
-7. Spectral mathematics remains a strategic next domain, but do not expose eigenvalues, determinants, characteristic polynomials, or spectral intervals until exact/algebraic-number representations, certificates, and independent tests exist.
+1. Inspect the actual remote deployment ingress and identity/security controls without changing it blindly. Confirm TLS, authentication, authorization, tenant boundaries, rate limits, request/body limits, persistent volume, secret handling, and end-to-end audit capture. Keep the existing path intact while testing.
+2. Implement scheduled verified backups to an independently controlled/off-host destination. Encryption and key management must be supplied by an explicit deployment policy; do not claim local snapshots are encrypted.
+3. Design audit retention/rotation with chain continuity across archived segments. Do not truncate or delete rows from the active chain as a substitute for archival.
+4. Add backup restore drills, storage-exhaustion/fault-injection tests, and disaster-recovery procedures; consider signed external checkpoints only with defined key custody and independent verification.
+5. Expand the benchmark with independently reproducible research fixtures, source-citation correctness, more parser/verifier differential cases, misleading premises, and matched model-only/model-plus-SIRM-Core comparisons. Keep provider tokens, cost, and end-to-end gateway latency unmeasured until instrumented.
+6. Add provider adapters and controlled tool execution only after strict schemas, allowlists, timeout/cancellation, budget, replay, and secret-management requirements are tested.
+7. Resolve licensing and release governance before production or third-party distribution.
+8. Spectral mathematics remains a strategic next domain, but do not expose eigenvalues, determinants, characteristic polynomials, or spectral intervals until exact/algebraic-number representations, certificates, and independent tests exist.
 
 ## First actions in a new session
 
 1. Read this handoff, README, architecture, protocol, verification policy, audit-ledger policy, benchmark methodology, licensing, and roadmap.
-2. Inspect exact main/head, PRs, changed files, workflow runs, and diffs before editing.
-3. Preserve ARITHION v0.2.1 and all current audit size/permission/startup-verification behavior.
+2. Inspect exact main/head, open PRs, changed files, workflow runs, and diffs before editing.
+3. Preserve ARITHION v0.2.1 and all current audit size/permission/startup-verification/backup behavior.
 4. Do not expose native remote binding or change ingress without inspecting the actual deployed gateway and security requirements.
 5. Run compilation, the full test suite, demo, and adversarial benchmark on Python 3.11 and 3.13. Inspect exact logs and artifact output.
 6. If any check fails, locate the specific failure in source and logs before changing code.
