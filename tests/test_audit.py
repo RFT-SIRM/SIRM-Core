@@ -185,6 +185,25 @@ def test_http_success_and_rejections_are_persisted(tmp_path):
     assert store.verify()["valid"] is True
 
 
+def test_ledger_reopens_and_continues_the_existing_hash_chain(tmp_path):
+    database_path = tmp_path / "audit.sqlite3"
+    first_store = AuditStore(database_path)
+    first = _append(first_store, 1)
+
+    reopened_store = AuditStore(database_path)
+    assert reopened_store.status()["integrity"] == "verified_at_startup"
+    assert reopened_store.status()["verified_entries_at_startup"] == 1
+
+    second = _append(reopened_store, 2)
+    report = reopened_store.verify()
+
+    assert second["sequence"] == 2
+    assert second["previous_hash"] == first["entry_hash"]
+    assert report["valid"] is True
+    assert report["entries_checked"] == 2
+    assert reopened_store.status()["entry_count"] == 2
+
+
 def test_service_startup_refuses_a_tampered_ledger(tmp_path):
     store = AuditStore(tmp_path / "audit.sqlite3")
     _append(store, 1)
