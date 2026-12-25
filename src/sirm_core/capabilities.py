@@ -17,7 +17,7 @@ class Capability:
 
     identifier: str
     task_kind: str
-    operation: str
+    operations: tuple[str, ...]
     scalar_field: str | None
     input_contract: str
     output_contract: str
@@ -28,7 +28,7 @@ class Capability:
         return {
             "id": self.identifier,
             "task_kind": self.task_kind,
-            "operation": self.operation,
+            "operations": list(self.operations),
             "scalar_field": self.scalar_field,
             "input_contract": self.input_contract,
             "output_contract": self.output_contract,
@@ -45,7 +45,7 @@ _CAPABILITIES: tuple[Capability, ...] = tuple(
     Capability(
         identifier=f"scalar-expression:{field}",
         task_kind="scalar-expression",
-        operation=",".join(_SCALAR_OPERATIONS),
+        operations=_SCALAR_OPERATIONS,
         scalar_field=field,
         input_contract=(
             "Tagged scalar AST; canonical rational string components; "
@@ -60,7 +60,7 @@ _CAPABILITIES: tuple[Capability, ...] = tuple(
     Capability(
         identifier=f"matrix:{operation}:{field}",
         task_kind="matrix",
-        operation=operation,
+        operations=(operation,),
         scalar_field=field,
         input_contract=(
             "Non-empty rectangular matrix with canonical exact scalar entries"
@@ -78,7 +78,7 @@ _CAPABILITIES: tuple[Capability, ...] = tuple(
     Capability(
         identifier="proof-object-v2:primary-and-independent-verification",
         task_kind="proof-object-v2",
-        operation="verify",
+        operations=("verify",),
         scalar_field="Q",
         input_contract="Canonical ARITHION proof-object v2 UTF-8 JSON bytes",
         output_contract="Kernel identity, digest, assumption counts, and checker results",
