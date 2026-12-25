@@ -6,7 +6,7 @@ This roadmap is the authoritative stage plan. A checkbox is completed only after
 
 - [x] Establish the provider-independent project boundary and pin ARITHION v0.2.1 by immutable commit.
 - [x] Add Python packaging, CLI entry point, local service, and CI definitions for Python 3.11 and 3.13.
-- [ ] Confirm the first GitHub Actions runs are green on the completed implementation commit.
+- [x] Confirm GitHub Actions run [#11](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51786305721) passes on Python 3.11 and 3.13: compilation, 29 tests per runtime, and deterministic demonstration.
 - [ ] Add protected-branch policy and release workflow after the first stable baseline.
 
 **Acceptance:** a clean runner installs the pinned dependency, compiles the package, runs all tests, and completes the deterministic demo on both Python versions.
