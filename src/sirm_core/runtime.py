@@ -62,7 +62,7 @@ def canonical_json_bytes(value: Any) -> bytes:
             sort_keys=True,
             separators=(",", ":"),
         ).encode("utf-8")
-    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+    except (TypeError, ValueError, UnicodeEncodeError, RecursionError) as exc:
         raise ContractError(f"request is not canonical JSON data: {exc}") from exc
 
 

@@ -151,3 +151,92 @@ def test_scalar_subtraction_is_exact():
     }
     response = SIRMRuntime().compute(task)
     assert response["result"]["value"] == q(1, 4)
+
+
+
+def _scalar_task(expression):
+    return {"kind": "scalar-expression", "field": "Q", "expression": expression}
+
+
+def _nested_negation(depth):
+    node = {"op": "q", "numerator": "1", "denominator": "1"}
+    for _ in range(depth):
+        node = {"op": "neg", "value": node}
+    return node
+
+
+def _balanced_sum(leaf_count):
+    if leaf_count == 1:
+        return {"op": "q", "numerator": "1", "denominator": "1"}
+    midpoint = leaf_count // 2
+    return {
+        "op": "add",
+        "left": _balanced_sum(midpoint),
+        "right": _balanced_sum(leaf_count - midpoint),
+    }
+
+
+def test_expression_depth_limit_accepts_boundary_and_rejects_one_over():
+    runtime = SIRMRuntime()
+    response = runtime.compute(_scalar_task(_nested_negation(64)))
+    assert response["result"]["value"] == q(1)
+
+    with pytest.raises(RuntimeRejected) as captured:
+        runtime.compute(_scalar_task(_nested_negation(65)))
+
+    assert captured.value.code == "EXPRESSION_DEPTH_EXCEEDED"
+
+
+def test_expression_node_limit_accepts_boundary_and_rejects_one_over():
+    runtime = SIRMRuntime()
+    # A full binary tree with 1,024 leaves has 2,047 nodes. The outer
+    # negation makes this exactly 2,048 nodes.
+    response = runtime.compute(
+        _scalar_task({"op": "neg", "value": _balanced_sum(1024)})
+    )
+    assert response["result"]["value"] == q(-1024)
+
+    # A full binary tree with 1,025 leaves has 2,049 nodes.
+    with pytest.raises(RuntimeRejected) as captured:
+        runtime.compute(_scalar_task(_balanced_sum(1025)))
+
+    assert captured.value.code == "EXPRESSION_NODE_LIMIT_EXCEEDED"
+
+
+@pytest.mark.parametrize(
+    ("rows", "columns", "message"),
+    [
+        (33, 1, "matrix dimensions must be between 1 and 32"),
+        (16, 17, "matrix contains more than 256 scalar entries"),
+    ],
+)
+def test_matrix_dimension_and_cell_limits_are_enforced(rows, columns, message):
+    matrix = [[q(1) for _ in range(columns)] for _ in range(rows)]
+    task = {
+        "kind": "matrix",
+        "operation": "add",
+        "field": "Q",
+        "left": matrix,
+        "right": matrix,
+    }
+
+    with pytest.raises(RuntimeRejected, match=message):
+        SIRMRuntime().compute(task)
+
+
+def test_canonical_task_byte_limit_is_enforced_before_contract_execution():
+    task = _scalar_task({"op": "q", "numerator": "1", "denominator": "1"})
+    task["padding"] = "x" * (2 * 1024 * 1024 + 1)
+
+    with pytest.raises(RuntimeRejected, match="request limit"):
+        SIRMRuntime().compute(task)
+
+
+def test_deep_in_process_task_is_rejected_as_a_contract_error():
+    expression = _nested_negation(1500)
+
+    with pytest.raises(RuntimeRejected) as captured:
+        SIRMRuntime().compute(_scalar_task(expression))
+
+    assert captured.value.code == "INVALID_CONTRACT"
+    assert "canonical JSON data" in str(captured.value)
