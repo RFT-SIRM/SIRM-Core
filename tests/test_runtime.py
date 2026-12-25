@@ -232,11 +232,26 @@ def test_canonical_task_byte_limit_is_enforced_before_contract_execution():
         SIRMRuntime().compute(task)
 
 
-def test_deep_in_process_task_is_rejected_as_a_contract_error():
+def test_deep_in_process_task_is_rejected_by_expression_depth_limit():
     expression = _nested_negation(1500)
 
     with pytest.raises(RuntimeRejected) as captured:
         SIRMRuntime().compute(_scalar_task(expression))
+
+    assert captured.value.code == "EXPRESSION_DEPTH_EXCEEDED"
+
+
+def test_serializer_recursion_error_becomes_structured_contract_rejection(monkeypatch):
+    import sirm_core.runtime as runtime_module
+
+    def raise_recursion_error(*args, **kwargs):
+        raise RecursionError("simulated serializer recursion overflow")
+
+    monkeypatch.setattr(runtime_module.json, "dumps", raise_recursion_error)
+
+    task = _scalar_task({"op": "q", "numerator": "1", "denominator": "1"})
+    with pytest.raises(RuntimeRejected) as captured:
+        SIRMRuntime().compute(task)
 
     assert captured.value.code == "INVALID_CONTRACT"
     assert "canonical JSON data" in str(captured.value)

@@ -145,7 +145,7 @@ def test_http_body_limit_returns_payload_too_large():
     assert data["error_detail"]["code"] == "HTTP_BODY_LIMIT_EXCEEDED"
 
 
-def test_deep_json_is_rejected_as_a_protocol_error():
+def test_deep_json_is_rejected_by_expression_depth_limit():
     nested = (
         b'{"op":"neg","value":' * 1200
         + b'{"op":"q","numerator":"1","denominator":"1"}'
@@ -159,8 +159,7 @@ def test_deep_json_is_rejected_as_a_protocol_error():
 
     status, payload, _ = dispatch_post("/v1/compute", raw, SIRMRuntime())
 
-    assert status == 400
+    assert status == 422
     data = json.loads(payload)
     assert data["status"] == "REJECTED"
-    assert data["error_detail"]["code"] == "INVALID_JSON"
-    assert data["error_detail"]["phase"] == "json_parsing"
+    assert data["error_detail"]["code"] == "EXPRESSION_DEPTH_EXCEEDED"
