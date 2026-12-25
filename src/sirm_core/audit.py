@@ -527,8 +527,8 @@ class AuditStore:
                 os.O_CREAT | os.O_EXCL | os.O_WRONLY,
                 0o600,
             )
-            os.close(descriptor)
             database_created = True
+            os.close(descriptor)
 
             with self._lock:
                 source_report = self.verify()
@@ -536,18 +536,20 @@ class AuditStore:
                     raise AuditStoreError("active audit chain is invalid; backup refused")
 
                 source = self._connect()
-                target = sqlite3.connect(destination, timeout=30)
                 try:
-                    source.backup(target, pages=256, sleep=0.01)
-                    target.execute("PRAGMA synchronous = FULL")
-                    target.commit()
+                    target = sqlite3.connect(destination, timeout=30)
+                    try:
+                        source.backup(target, pages=256, sleep=0.01)
+                        target.execute("PRAGMA synchronous = FULL")
+                        target.commit()
+                    finally:
+                        target.close()
                 finally:
-                    target.close()
                     source.close()
 
             if os.name == "posix":
                 os.chmod(destination, 0o600)
-            with destination.open("rb") as stream:
+            with destination.open("rb+") as stream:
                 os.fsync(stream.fileno())
 
             backup_store = AuditStore(
