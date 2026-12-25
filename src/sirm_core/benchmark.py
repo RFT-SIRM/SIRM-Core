@@ -119,7 +119,7 @@ def _case_request(case: dict[str, Any]) -> tuple[str, bytes]:
     raise BenchmarkError(f"unsupported input_kind {input_kind!r}")
 
 
-def _validate_corpus(document: Any) -> list[dict[str, Any]]:
+def _validate_corpus(document: Any, repository_root: Path) -> list[dict[str, Any]]:
     if not isinstance(document, dict):
         raise BenchmarkError("corpus root must be an object")
     if document.get("schema_version") != 1:
@@ -151,6 +151,11 @@ def _validate_corpus(document: Any) -> list[dict[str, Any]]:
             raise BenchmarkError(f"case {case_id}: source_reference is required")
         if not isinstance(rationale, str) or not rationale.strip():
             raise BenchmarkError(f"case {case_id}: rationale is required")
+        source_path = source.split("#", 1)[0].split("::", 1)[0]
+        if not (repository_root / source_path).is_file():
+            raise BenchmarkError(
+                f"case {case_id}: source_reference does not resolve to a repository file"
+            )
         input_kind = case["input_kind"]
         if input_kind == "compute_task" and not isinstance(case.get("task"), dict):
             raise BenchmarkError(f"case {case_id}: task must be an object")
@@ -226,7 +231,8 @@ def run_benchmark(
         document = json.loads(corpus_bytes.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise BenchmarkError(f"could not read benchmark corpus: {exc}") from exc
-    cases = _validate_corpus(document)
+    repository_root = Path(__file__).resolve().parents[2]
+    cases = _validate_corpus(document, repository_root)
 
     runtime = SIRMRuntime()
     engine = runtime.adapter.engine_metadata
@@ -278,6 +284,12 @@ def run_benchmark(
             signatures.append(
                 _canonical_json_bytes(_semantic_response(response)).decode("utf-8")
             )
+            response_request_digest = response.get("request_sha256")
+            digest_matches = (
+                response_request_digest == request_digest
+                if response_request_digest is not None
+                else None
+            )
             attempts.append(
                 {
                     "attempt": attempt_number,
@@ -286,13 +298,19 @@ def run_benchmark(
                     "error_code": error_code,
                     "elapsed_ms": elapsed_ms,
                     "request_sha256": request_digest,
-                    "response_request_sha256": response.get("request_sha256"),
+                    "response_request_sha256": response_request_digest,
+                    "request_digest_matches": digest_matches,
                 }
             )
 
         last_payload = payload
         final_response = json.loads(last_payload.decode("utf-8"))
         correct = _matches_expected(case, final_response)
+        if (
+            final_response.get("request_sha256") is not None
+            and final_response.get("request_sha256") != request_digest
+        ):
+            correct = False
         accepted = final_response.get("status") in ACCEPTED_STATUSES
         false_acceptance = accepted and not correct
         if false_acceptance:
@@ -401,11 +419,24 @@ def run_benchmark(
                 "max": round(max(latencies), 3),
                 "total_wall": wall_elapsed_ms,
             },
+            "request_digest_match_rate": ratio(
+                sum(
+                    attempt["request_digest_matches"] is True
+                    for item in results for attempt in item["attempts"]
+                    if attempt["request_digest_matches"] is not None
+                ),
+                sum(
+                    attempt["request_digest_matches"] is not None
+                    for item in results for attempt in item["attempts"]
+                ),
+            ),
+            "compute_cost_usd": None,
             "provider_tokens": None,
             "provider_cost_usd": None,
-            "provider_cost_note": (
-                "Not measured: no model-provider adapter is configured in this build. "
-                "These runs measure the deterministic SIRM-Core protocol path only."
+            "cost_measurement_note": (
+                "Not measured: no provider adapter, token accounting, or deployment "
+                "pricing configuration is present. Latency is measured in-process "
+                "around dispatch_post and excludes socket/network and external gateway time."
             ),
         },
         "cases": results,
