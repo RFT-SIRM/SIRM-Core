@@ -13,6 +13,6 @@ demo:
 	python -m sirm_core demo
 
 benchmark:
-	python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2 --output benchmark-report.json
+	python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2
 
 check: compile test demo benchmark
