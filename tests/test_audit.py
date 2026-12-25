@@ -350,7 +350,7 @@ def test_audit_backup_is_digest_only_when_payload_capture_is_disabled(tmp_path):
     verified = AuditStore.verify_backup(backup_path)
     restored = AuditStore(backup_path, create=False)
 
-    assert report["request_payload_capture"] is False
+    assert report["request_payloads_present"] is False
     assert verified["valid"] is True
     assert all(entry["request"] is None for entry in restored.iter_entries())
 
