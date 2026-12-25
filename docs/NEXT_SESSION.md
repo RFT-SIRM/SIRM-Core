@@ -7,25 +7,25 @@ Read this file before changing the repository in a new session.
 - Product architecture: **SIRM — Synthetic Intelligence Reasoning Model**.
 - Repository component: **SIRM-Core**, the execution, orchestration, and evidence-control core.
 - "Synthetic" means synthesis of probabilistic model proposals with typed symbolic execution, exact mathematics, proof verification, and auditable evidence. It does not mean this repository contains a newly trained foundation model.
-- Mathematical engine: ARITHION v0.2.1, pinned to commit §57f6454d4caecd32f795beae703561c881d8bdf8§.
-- Public author record: Evgeny Zaprudnov, ORCID §0009-0007-8052-390X§.
+- Mathematical engine: ARITHION v0.2.1, pinned to commit `57f6454d4caecd32f795beae703561c881d8bdf8`.
+- Public author record: Evgeny Zaprudnov, ORCID `0009-0007-8052-390X`.
 - Do not assert an institutional affiliation or legal organization for RFT-SIRM until its official name and organization identifier are supplied and confirmed.
 
 ## Repository state
 
-- Repository: §RFT-SIRM/SIRM-Core§
-- Default branch: §Основной§ (do not assume it is named §main§).
+- Repository: `RFT-SIRM/SIRM-Core`
+- Default branch: `Основной` (do not assume it is named `main`).
 - Inspect the actual current branch head, changed files, and newest workflow runs before editing.
 - The previous verified implementation baseline passed 29 tests on Python 3.11 and 29 tests on Python 3.13 in GitHub Actions run #13. The SIRM terminology, citation metadata, and licensing changes must be checked by a new CI run before being treated as accepted.
 - Do not create a GitHub release or Zenodo DOI until source, licensing, metadata, and CI are confirmed.
 
 ## Current functional boundary
 
-- §POST /v1/compute§: scalar expressions over Q/Q(i); finite matrix addition, multiplication, and trace over Q/Q(i).
-- §POST /v1/verify/proof-object-v2§: canonical ARITHION proof-object v2 through both the primary checker and independent Fraction-based verifier.
-- §GET /v1/health§: runtime and capability metadata.
-- §GET /§: local dashboard.
-- CLI: §python -m sirm_core demo§, §python -m sirm_core serve§, and §python -m sirm_core verify-proof PATH§.
+- `POST /v1/compute`: scalar expressions over Q/Q(i); finite matrix addition, multiplication, and trace over Q/Q(i).
+- `POST /v1/verify/proof-object-v2`: canonical ARITHION proof-object v2 through both the primary checker and independent Fraction-based verifier.
+- `GET /v1/health`: runtime and capability metadata.
+- `GET /`: local dashboard.
+- CLI: `python -m sirm_core demo`, `python -m sirm_core serve`, and `python -m sirm_core verify-proof PATH`.
 - Model-provider adapters are not implemented; only the provider-neutral interface exists.
 - Remote deployment, authentication, tenant isolation, audit persistence, and billing are not implemented.
 
@@ -33,7 +33,7 @@ Read this file before changing the repository in a new session.
 
 - Exact computation is not a universal theorem.
 - The ARITHION Q-equality v0.2 kernel checks derivations relative to supplied assumptions; it does not prove assumptions or establish their consistency.
-- Non-empty assumptions must remain §CONDITIONALLY_KERNEL_CHECKED§.
+- Non-empty assumptions must remain `CONDITIONALLY_KERNEL_CHECKED`.
 - SHA-256 is an integrity digest, not a digital signature.
 - ARITHION's Lean formalizations do not prove the SIRM-Core Python adapter or runtime correct.
 - Do not claim GPT/Claude integration until live adapters and conformance tests are implemented.
@@ -45,7 +45,7 @@ Read this file before changing the repository in a new session.
 - Parameters: Licensor Evgeny Zaprudnov; Additional Use Grant None; Change Date 2030-12-25; Change License GPL-2.0-or-later.
 - BUSL-1.1 is source-available, not an Open Source license. Production use requires a separate commercial grant under the current parameters.
 - ARITHION remains separately licensed under Apache-2.0.
-- §CITATION.cff§ and §.zenodo.json§ identify the author through the personal ORCID. No institutional affiliation is asserted.
+- `CITATION.cff` and `.zenodo.json` identify the author through the personal ORCID. No institutional affiliation is asserted.
 - ORCID identifies a person, not an organization. If the licensor supplies a separate RFT-SIRM legal entity, ROR/LEI/registry identifier, official affiliation, or commercial contact, update the metadata deliberately.
 - Legal review of the license and commercial terms remains open. Do not imply a registered company or a dedicated commercial contact if one has not been supplied.
 
@@ -55,12 +55,12 @@ Read this file before changing the repository in a new session.
 2. Inspect the current branch head and exact diff.
 3. Confirm the ARITHION dependency pin before modifying adapter code.
 4. Run:
-   §§§bash
+   ```bash
    python -m pip install --editable ".[test]"
    python -m compileall -q src tests
    python -m pytest -q
    python -m sirm_core demo --json
-   §§§
+   ```
 5. Inspect every CI job and log for the exact HEAD. Do not call the workflow green while any job is pending, failed, skipped unexpectedly, or running.
 6. If a check fails, inspect the source, test, and log before changing code.
 
