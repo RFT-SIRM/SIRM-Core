@@ -21,7 +21,7 @@ A milestone is complete only after its implementation and acceptance tests pass 
 - [x] Independent Fraction-based verification of the same bytes.
 - [x] Reject verifier disagreement.
 - [x] Preserve assumption context and distinguish unconditional from conditional results.
-- [ ] Grow adversarial and cross-version proof-object test corpus.
+- [x] Include unconditional/conditional proof cases, a deliberately false premise, tampered digests, and malformed proof-object inputs in the versioned adversarial corpus.
 
 ## M3 — visible runtime and audit
 - [x] HTTP health, compute, and proof-verification endpoints.
@@ -52,9 +52,9 @@ Acceptance: provider adapters pass the same conformance suite; model-generated t
 ## M5 — benchmarks and field testing
 - [x] Evidence reporting requirements and immutable engine pin.
 - [x] Versioned deterministic corpus with exact, proof-evidence, unsupported, malformed, and adversarial cases.
-- [x] Measure exact-result accuracy, evidence classification, safe refusal, false acceptance, reproducibility, provenance coverage, request-digest matching, and latency.
-- [x] Repeat every case and compare semantic responses while excluding only run IDs, timing values, and event timestamps.
-- [x] Verify that corpus source references resolve to repository files and record the corpus SHA-256, engine pin, environment, and per-case request hashes.
+- [x] Measure exact-result accuracy, evidence classification, safe refusal, false acceptance (including result/evidence leakage on refusals), negative-case false-acceptance rate, reproducibility, provenance coverage, request-digest matching, and latency.
+- [x] Repeat every case as a reproducibility trial and compare semantic responses while excluding only run IDs, timing values, and event timestamps; report retry count separately.
+- [x] Verify that corpus source references resolve to the exact repository function/class or Markdown heading and record the corpus SHA-256, engine pin, environment, checked-out Git commit, GitHub event SHA, and per-case request hashes.
 - [x] Run the corpus in Python 3.11/3.13 CI and archive a machine-readable report for each runtime.
 - [ ] Matched model-only versus model-plus-SIRM-Core experiments using the same model, prompt, task, and budget.
 - [ ] External source citation precision/recall, provider token use, monetary cost, and full end-to-end latency after provider and deployment instrumentation exist.
@@ -91,4 +91,4 @@ The package listener remains loopback-only. An external remote gateway, when use
 
 ## Current boundary
 
-The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The first benchmark corpus measures correctness, false acceptance, refusal handling, reproducibility, fixture provenance, request-digest matching, and in-process latency. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.
+The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The benchmark corpus measures correctness, proof-evidence classification, false acceptance including result/evidence leakage on refused tasks, safe refusal, reproducibility, verified fixture provenance, request-digest matching, and in-process latency. Its versioned cases include a deliberately false premise that must remain conditional. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.

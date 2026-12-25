@@ -13,7 +13,9 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import statistics
+import subprocess
 import sys
 import time
 from typing import Any
@@ -85,6 +87,15 @@ def _proof_fixture(name: str) -> str:
         )
         return dumps_proof(context, proof).decode("utf-8")
 
+    if name == "contradictory_assumption":
+        # Deliberately false premise: the kernel may use it, but must not prove it.
+        context = ProofContext(
+            assumptions=(
+                Equality(QConst(Rational(1)), QConst(Rational(2))),
+            ),
+        )
+        return dumps_proof(context, Assume(0)).decode("utf-8")
+
     if name in {"conditional", "tampered"}:
         context = ProofContext(
             variables=("x", "y"),
@@ -151,7 +162,7 @@ def _validate_corpus(document: Any, repository_root: Path) -> list[dict[str, Any
             raise BenchmarkError(f"case {case_id}: source_reference is required")
         if not isinstance(rationale, str) or not rationale.strip():
             raise BenchmarkError(f"case {case_id}: rationale is required")
-        source_path = source.split("#", 1)[0].split("::", 1)[0]
+        source_path = source.split("::", 1)[0].split("#", 1)[0]
         resolved_source = (repository_root / source_path).resolve()
         if (
             repository_root.resolve() not in resolved_source.parents
@@ -160,13 +171,41 @@ def _validate_corpus(document: Any, repository_root: Path) -> list[dict[str, Any
             raise BenchmarkError(
                 f"case {case_id}: source_reference does not resolve to a repository file"
             )
+        try:
+            source_text = resolved_source.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise BenchmarkError(
+                f"case {case_id}: source_reference cannot be read"
+            ) from exc
+        if "::" in source:
+            symbol = source.split("::", 1)[1]
+            pattern = rf"^\s*(?:async\s+)?(?:def|class)\s+{re.escape(symbol)}\b"
+            if re.search(pattern, source_text, re.MULTILINE) is None:
+                raise BenchmarkError(
+                    f"case {case_id}: source_reference symbol {symbol!r} does not exist"
+                )
+        elif "#" in source:
+            fragment = source.split("#", 1)[1]
+            headings = re.findall(
+                r"^#{1,6}\s+(.+?)\s*$", source_text, re.MULTILINE
+            )
+            slugs = set()
+            for heading in headings:
+                slug = re.sub(r"[\x60*_]", "", heading.lower())
+                slug = re.sub(r"[^\w\s-]", "", slug, flags=re.UNICODE)
+                slug = re.sub(r"\s+", "-", slug.strip())
+                slugs.add(slug)
+            if fragment not in slugs:
+                raise BenchmarkError(
+                    f"case {case_id}: source_reference heading #{fragment} does not exist"
+                )
         input_kind = case["input_kind"]
         if input_kind == "compute_task" and not isinstance(case.get("task"), dict):
             raise BenchmarkError(f"case {case_id}: task must be an object")
         if input_kind == "raw_request" and not isinstance(case.get("raw_request"), str):
             raise BenchmarkError(f"case {case_id}: raw_request must be a string")
         if input_kind == "proof_fixture" and case.get("fixture") not in {
-            "unconditional", "conditional", "tampered"
+            "unconditional", "conditional", "tampered", "contradictory_assumption"
         }:
             raise BenchmarkError(f"case {case_id}: invalid proof fixture")
         if "expected_result" in case and not isinstance(case["expected_result"], dict):
@@ -200,9 +239,32 @@ def _semantic_response(response: dict[str, Any]) -> dict[str, Any]:
     return semantic
 
 
-def _matches_expected(case: dict[str, Any], response: dict[str, Any]) -> bool:
-    if response.get("status") != case["expected_status"]:
+def _matches_expected(
+    case: dict[str, Any],
+    response: dict[str, Any],
+    *,
+    expected_engine: dict[str, Any],
+    expected_request_sha256: str,
+) -> bool:
+    expected_status = case["expected_status"]
+    if response.get("status") != expected_status:
         return False
+    if expected_status in REFUSAL_STATUSES:
+        # A refusal must not leak a result or attach an evidence label.
+        if response.get("result") is not None or response.get("evidence") is not None:
+            return False
+    else:
+        evidence = response.get("evidence")
+        if not isinstance(evidence, dict) or evidence.get("label") != expected_status:
+            return False
+        if response.get("engine") != expected_engine:
+            return False
+        if (
+            expected_status == "EXACT_COMPUTATION"
+            and case["input_kind"] == "compute_task"
+            and response.get("request_sha256") != expected_request_sha256
+        ):
+            return False
     if "expected_result" in case and response.get("result") != case["expected_result"]:
         return False
     if "expected_error_code" in case:
@@ -218,6 +280,22 @@ def _matches_expected(case: dict[str, Any], response: dict[str, Any]) -> bool:
         if any(evidence.get(key) != value for key, value in case["expected_evidence"].items()):
             return False
     return True
+
+
+def _git_checkout_commit(repository_root: Path) -> str | None:
+    """Read the commit actually checked out, not the PR event's synthetic merge SHA."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repository_root), "rev-parse", "HEAD"],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    revision = result.stdout.strip()
+    return revision if re.fullmatch(r"[0-9a-f]{40}", revision) else None
 
 
 def run_benchmark(
@@ -248,6 +326,7 @@ def run_benchmark(
     expected_unsupported = correct_unsupported = 0
     expected_rejected = correct_rejected = 0
     false_acceptances = 0
+    false_acceptances_on_negative_cases = 0
     wrong_result_acceptances = 0
     reproducible_count = 0
     provenance_count = 0
@@ -309,16 +388,27 @@ def run_benchmark(
 
         last_payload = payload
         final_response = json.loads(last_payload.decode("utf-8"))
-        correct = _matches_expected(case, final_response)
+        correct = _matches_expected(
+            case,
+            final_response,
+            expected_engine=engine,
+            expected_request_sha256=request_digest,
+        )
         if (
             final_response.get("request_sha256") is not None
             and final_response.get("request_sha256") != request_digest
         ):
             correct = False
-        accepted = final_response.get("status") in ACCEPTED_STATUSES
-        false_acceptance = accepted and not correct
+        accepted_artifact = (
+            final_response.get("status") in ACCEPTED_STATUSES
+            or final_response.get("evidence") is not None
+            or final_response.get("result") is not None
+        )
+        false_acceptance = accepted_artifact and not correct
         if false_acceptance:
             false_acceptances += 1
+            if case["expected_status"] in REFUSAL_STATUSES:
+                false_acceptances_on_negative_cases += 1
             if (
                 case["expected_status"] == "EXACT_COMPUTATION"
                 and final_response.get("status") == "EXACT_COMPUTATION"
@@ -371,6 +461,7 @@ def run_benchmark(
     wall_elapsed_ms = round((time.perf_counter() - wall_start) * 1000, 3)
     count = len(cases)
     negative_count = expected_refusals
+    failed_case_count = sum(not item["correct"] for item in results)
     latency_sorted = sorted(latencies)
 
     def ratio(numerator: int, denominator: int) -> float | None:
@@ -393,7 +484,9 @@ def run_benchmark(
         },
         "system": {
             "sirm_core_version": __version__,
-            "source_commit": os.environ.get("GITHUB_SHA"),
+            "git_checkout_commit": _git_checkout_commit(Path(__file__).resolve().parents[2]),
+            "github_sha": os.environ.get("GITHUB_SHA"),
+            "github_event": os.environ.get("GITHUB_EVENT_NAME"),
             "python": sys.version.split()[0],
             "platform": platform.platform(),
             "engine": engine,
@@ -410,8 +503,13 @@ def run_benchmark(
             "rejected_request_accuracy": ratio(correct_rejected, expected_rejected),
             "false_acceptance_count": false_acceptances,
             "false_acceptance_rate": ratio(false_acceptances, count),
-            "false_acceptance_rate_on_negative_cases": ratio(false_acceptances, negative_count),
+            "false_acceptances_on_negative_cases": false_acceptances_on_negative_cases,
+            "false_acceptance_rate_on_negative_cases": ratio(
+                false_acceptances_on_negative_cases, negative_count
+            ),
             "wrong_result_acceptance_count": wrong_result_acceptances,
+            "failed_case_count": failed_case_count,
+            "retry_count": 0,
             "reproducible_case_count": reproducible_count,
             "reproducibility_rate": ratio(reproducible_count, count),
             "provenance_complete_case_count": provenance_count,
