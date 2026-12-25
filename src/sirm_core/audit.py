@@ -41,8 +41,30 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _ensure_private_directory(path: Path) -> None:
+    """Create missing directories from the top down with owner-only access."""
+    missing: list[Path] = []
+    current = path
+    while not current.exists():
+        if current == current.parent:
+            raise AuditStoreError("could not resolve audit storage directory")
+        missing.append(current)
+        current = current.parent
+
+    for directory in reversed(missing):
+        created = False
+        try:
+            directory.mkdir(mode=0o700)
+            created = True
+        except FileExistsError:
+            if not directory.is_dir():
+                raise AuditStoreError("audit storage parent is not a directory")
+        if created and os.name == "posix":
+            os.chmod(directory, 0o700)
+
+
 def default_audit_path() -> Path:
-    """Return the per-user persistent state path, honoring XDG_STATE_HOME."""
+    """Return the per-user persistent state path, honoring SIRM_AUDIT_DB and XDG."""
     configured = os.environ.get("SIRM_AUDIT_DB")
     if configured:
         return Path(configured).expanduser()
@@ -75,7 +97,7 @@ class AuditStore:
             if not create:
                 raise AuditStoreError("audit database does not exist")
             try:
-                self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                _ensure_private_directory(self.path.parent)
                 descriptor = os.open(
                     self.path,
                     os.O_CREAT | os.O_EXCL | os.O_WRONLY,
@@ -387,14 +409,18 @@ class AuditStore:
         destination = Path(output_path).expanduser()
         if destination.is_symlink():
             raise AuditStoreError("audit export path must not be a symbolic link")
+        descriptor: int | None = None
+        created = False
         try:
-            destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            _ensure_private_directory(destination.parent)
             descriptor = os.open(
                 destination,
                 os.O_CREAT | os.O_EXCL | os.O_WRONLY,
                 0o600,
             )
+            created = True
             with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+                descriptor = None
                 count = 0
                 for entry in self.iter_entries():
                     stream.write(_canonical_json(entry))
@@ -402,8 +428,21 @@ class AuditStore:
                     count += 1
                 stream.flush()
                 os.fsync(stream.fileno())
+            if os.name == "posix":
+                directory_fd = os.open(destination.parent, os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
             return count
         except FileExistsError as exc:
             raise AuditStoreError("audit export file already exists") from exc
-        except OSError as exc:
+        except (OSError, AuditStoreError) as exc:
+            if created:
+                destination.unlink(missing_ok=True)
+            if isinstance(exc, AuditStoreError):
+                raise
             raise AuditStoreError("could not write audit export") from exc
+        finally:
+            if descriptor is not None:
+                os.close(descriptor)
