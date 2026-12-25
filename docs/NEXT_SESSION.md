@@ -11,7 +11,10 @@ SIRM-Core is a provider-independent, evidence-gated mathematical reasoning runti
 - Repository: `RFT-SIRM/SIRM-Core`
 - Default branch: `Основной` (the repository was created with this default branch name; do not assume it is `main`).
 - First commit: `0f1897b8a52c29c26e4c37ddc67f34af3dcef738` (README bootstrap).
-- The implementation tree is being added immediately after that bootstrap. Read the actual current branch head and changed files before acting; update this handoff with the resulting implementation commit and CI run IDs once confirmed.
+- Implementation baseline: `63b394417ce6c574863161bb1102a58edc6dd1aa` (exact computation bridge, proof verification, HTTP/dashboard, CLI, tests, CI, and project documentation).
+- Latest verified code commit at this handoff: `b90ba58509b8034e537581fe17c40bb8bcb7bd32`.
+- GitHub Actions run [#11](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51786305721) completed successfully on Python 3.11 and 3.13. Each job passed compilation, all 29 tests, and the deterministic demonstration.
+- Always inspect the current branch head and newest workflow run before making changes; a later documentation-only commit may have advanced the branch.
 - ARITHION dependency pin: v0.2.1, commit `57f6454d4caecd32f795beae703561c881d8bdf8`.
 - Python support target: 3.11 and 3.13.
 - No badges, release tag, Zenodo record, or license file are part of this initial baseline.
@@ -46,11 +49,11 @@ SIRM-Core is a provider-independent, evidence-gated mathematical reasoning runti
 
 ## Next technical priorities
 
-1. Confirm the first Python 3.11/3.13 CI runs are green and correct any demonstrated issue.
-2. Add negative tests for malformed JSON, oversized payloads, shape errors, invalid Gaussian values, and proof-object tampering.
-3. Add capability negotiation and optional redacted local audit persistence.
-4. Extend benchmark corpus from supplied reproducible research artifacts.
-5. Only then add provider adapters behind the existing `ModelProvider` contract.
+1. Expand the adversarial corpus for expression depth/node limits, matrix bounds, Gaussian-rational edge cases, and proof-object resource limits.
+2. Add machine-readable capability negotiation and optional redacted local audit persistence with explicit retention.
+3. Build the benchmark corpus from supplied, reproducible research artifacts; keep prior research validation separate from product field trials.
+4. Implement OpenAI and Anthropic adapters behind the existing `ModelProvider` contract, with tool allowlists, timeouts, cancellation, and cost accounting.
+5. Complete the threat model, remote authentication, tenant isolation, and the commercial licensing decision before any remote or production deployment.
 
 ## Licensing and publication
 
@@ -58,4 +61,4 @@ There is no LICENSE file and no SPDX license declaration yet. Do not add BUSL-1.
 
 ## Working rule
 
-Make source-first changes. Preserve existing names and formats unless the source or an explicit instruction requires otherwise. Never add attribution or provenance text implying that repository content originated from a model or assistant.
+Make source-first changes. Preserve existing names and formats unless the source or an explicit instruction requires otherwise. Keep repository text focused on product behavior, evidence boundaries, and verifiable project state.
