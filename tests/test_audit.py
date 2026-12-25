@@ -105,8 +105,8 @@ def test_verifier_detects_manual_database_tampering(tmp_path):
     try:
         connection.execute("DROP TRIGGER audit_entries_no_update")
         connection.execute(
-            "UPDATE audit_entries SET response_json = '{\"value\":999}' "
-            "WHERE sequence = 1"
+            "UPDATE audit_entries SET response_json = ? WHERE sequence = 1",
+            ('{"value":999}',),
         )
         connection.commit()
     finally:
@@ -212,8 +212,8 @@ def test_service_startup_refuses_a_tampered_ledger(tmp_path):
     try:
         connection.execute("DROP TRIGGER audit_entries_no_update")
         connection.execute(
-            "UPDATE audit_entries SET response_json = '{\\"value\\":999}' "
-            "WHERE sequence = 1"
+            "UPDATE audit_entries SET response_json = ? WHERE sequence = 1",
+            ('{"value":999}',),
         )
         connection.commit()
     finally:
@@ -232,8 +232,8 @@ def test_audit_cli_can_report_a_tampered_ledger(tmp_path, capsys):
     try:
         connection.execute("DROP TRIGGER audit_entries_no_update")
         connection.execute(
-            "UPDATE audit_entries SET response_json = '{\\"value\\":999}' "
-            "WHERE sequence = 1"
+            "UPDATE audit_entries SET response_json = ? WHERE sequence = 1",
+            ('{"value":999}',),
         )
         connection.commit()
     finally:
