@@ -12,7 +12,7 @@ The default database path is:
 2. `$XDG_STATE_HOME/sirm-core/audit.sqlite3`, when `XDG_STATE_HOME` is set;
 3. `~/.local/state/sirm-core/audit.sqlite3` otherwise.
 
-Override the path with `sirm-core serve --audit-db /absolute/path/audit.sqlite3`. The service creates the database file with owner-only permissions on POSIX systems and creates missing parent directories with restrictive permissions. For a remote deployment behind an external gateway, put the database on a persistent volume and ensure that only the service account and authorized operators can read it.
+Override the path with `sirm-core serve --audit-db /absolute/path/audit.sqlite3`. The service creates the database file with owner-only permissions on POSIX systems and creates missing parent directories with restrictive permissions. The default database ceiling is 1 GiB; set `SIRM_AUDIT_MAX_BYTES` to a larger or smaller integer (minimum 65,536 bytes) before startup to change it. A single entry is capped at 4 MiB. At either limit, new requests fail closed rather than silently dropping audit records. For a remote deployment behind an external gateway, put the database on a persistent volume and ensure that only the service account and authorized operators can read it.
 
 ## Recorded fields
 
@@ -57,7 +57,7 @@ Export refuses to overwrite an existing file and refuses to export a ledger whos
 
 Automatic per-entry deletion is intentionally disabled. The SQLite ledger is append-only and its current retention policy is operator-managed; it does not silently discard history. Define retention, backup frequency, storage monitoring, and secure disposal at deployment time. To start a new retention period, stop the service, verify and export the existing ledger, archive it under the approved policy, and configure a new database path. Keep the old database and export together when preserving the historical chain.
 
-The ledger is local to the service process. It is not exposed through an HTTP endpoint. A remote gateway must not expose the database file or its directory. The service's own network binding remains loopback-only; an external deployment layer, if used, must independently enforce authentication, authorization, TLS, rate limits, and tenant isolation.
+The current database reports its allocated size and configured maximum through the health response. The ledger is local to the service process. It is not exposed through an HTTP endpoint. A remote gateway must not expose the database file or its directory. The service's own network binding remains loopback-only; an external deployment layer, if used, must independently enforce authentication, authorization, TLS, rate limits, and tenant isolation.
 
 ## Evidence boundaries
 

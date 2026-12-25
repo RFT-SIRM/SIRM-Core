@@ -130,7 +130,7 @@ Start the HTTP API, dashboard, and persistent audit ledger:
 python -m sirm_core serve
 ```
 
-Open `http://127.0.0.1:8765`. By default, the ledger is stored under `$XDG_STATE_HOME/sirm-core/audit.sqlite3` or `~/.local/state/sirm-core/audit.sqlite3`; `SIRM_AUDIT_DB` or `--audit-db` can select another path. Request payload capture is disabled by default.
+Open `http://127.0.0.1:8765`. By default, the ledger is stored under `$XDG_STATE_HOME/sirm-core/audit.sqlite3` or `~/.local/state/sirm-core/audit.sqlite3`; `SIRM_AUDIT_DB` or `--audit-db` can select another path. Request payload capture is disabled by default. Storage is capped at 1 GiB by default (`SIRM_AUDIT_MAX_BYTES` can change the limit before startup), and an oversized individual entry is rejected rather than silently omitted.
 
 Verify or export the ledger:
 
