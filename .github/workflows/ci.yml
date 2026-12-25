@@ -9,16 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  python-311:
-    name: Python 3.11
+  test:
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "${{ matrix.python-version }}"
           cache: pip
       - name: Install project and test dependencies
         run: python -m pip install --upgrade pip && python -m pip install --editable ".[test]"
@@ -31,38 +35,54 @@ jobs:
       - name: Run adversarial benchmark
         run: python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2 --output benchmark-report.json
       - name: Archive benchmark report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: benchmark-report-python-311
+          name: benchmark-report-python-${{ matrix.python-version }}
           path: benchmark-report.json
           if-no-files-found: error
           retention-days: 30
 
-  python-313:
-    name: Python 3.13
+  package:
+    name: Build and audit distributable
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/checkout@v7
+      - name: Set up Python 3.15
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
           cache: pip
-      - name: Install project and test dependencies
-        run: python -m pip install --upgrade pip && python -m pip install --editable ".[test]"
-      - name: Compile source and tests
-        run: make compile
-      - name: Run test suite
-        run: make test
-      - name: Run deterministic demonstration
-        run: python -m sirm_core demo --json
-      - name: Run adversarial benchmark
-        run: python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2 --output benchmark-report.json
-      - name: Archive benchmark report
-        uses: actions/upload-artifact@v4
+      - name: Install project, build, and audit tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --editable ".[test,release]"
+      - name: Audit installed dependencies
+        run: pip-audit --local --skip-editable
+      - name: Build source distribution and wheel
+        run: python -m build
+      - name: Validate distribution metadata
+        run: python -m twine check dist/*
+      - name: Install built wheel in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/sirm-core-wheel"
+          "$RUNNER_TEMP/sirm-core-wheel/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/sirm-core-wheel/bin/python" -m pip install dist/*.whl
+      - name: Smoke-test installed wheel outside the checkout
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/sirm-core-wheel/bin/sirm-core" demo --json
+          "$RUNNER_TEMP/sirm-core-wheel/bin/python" -c "from importlib.resources import files; p=files('sirm_core').joinpath('ui/index.html'); assert p.is_file() and b'SIRM-Core' in p.read_bytes()"
+      - name: Generate distribution checksums
+        run: sha256sum dist/* > dist/SHA256SUMS.txt
+      - name: Archive release candidate packages
+        uses: actions/upload-artifact@v7
         with:
-          name: benchmark-report-python-313
-          path: benchmark-report.json
+          name: sirm-core-distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30

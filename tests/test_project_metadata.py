@@ -15,7 +15,7 @@ def test_python_package_declares_sirm_and_busl_license():
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert metadata["project"]["name"] == "sirm-core"
     assert metadata["project"]["license"] == "BUSL-1.1"
-    assert metadata["project"]["version"] == "0.1.0"
+    assert metadata["project"]["version"] == "0.2.0rc1"
     assert any("57f6454d4caecd32f795beae703561c881d8bdf8" in item
                for item in metadata["project"]["dependencies"])
 
@@ -52,3 +52,32 @@ def test_python_files_have_license_headers():
         text = path.read_text(encoding="utf-8")
         assert "SPDX-License-Identifier: BUSL-1.1" in text, path
         assert "Change Date: 2030-12-25" in text, path
+
+def test_release_versions_are_synchronized_across_package_and_archives():
+    metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    version = metadata["project"]["version"]
+    zenodo = json.loads((ROOT / ".zenodo.json").read_text(encoding="utf-8"))
+    citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    package_init = (ROOT / "src/sirm_core/__init__.py").read_text(encoding="utf-8")
+
+    assert zenodo["version"] == version
+    assert f'version: "{version}"' in citation
+    assert f'__version__ = "{version}"' in package_init
+    assert metadata["project"]["dependencies"] == [
+        "arithion-core @ git+https://github.com/RFT-SIRM/ARITHION.git@57f6454d4caecd32f795beae703561c881d8bdf8"
+    ]
+    release_tools = metadata["project"]["optional-dependencies"]["release"]
+    assert any(item.startswith("build>=") for item in release_tools)
+    assert any(item.startswith("twine>=") for item in release_tools)
+    assert any(item.startswith("pip-audit>=") for item in release_tools)
+    supported_versions = {
+        item for item in metadata["project"]["classifiers"]
+        if item.startswith("Programming Language :: Python :: 3.")
+    }
+    assert supported_versions == {
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
+        "Programming Language :: Python :: 3.15",
+    }

@@ -12,3 +12,11 @@ build/
 !.env.example
 *.log
 .DS_Store
+
+# Local audit databases, exports, and generated reports
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.manifest.json
+*.jsonl
+benchmark-report.json
+pip-audit.json
