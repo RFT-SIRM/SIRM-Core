@@ -82,7 +82,7 @@ flowchart TD
 
 - `POST /v1/compute`: scalar expressions over Q/Q(i) and finite matrix add/multiply/trace over Q/Q(i);
 - `POST /v1/verify/proof-object-v2`: dual verification of canonical ARITHION proof-object v2;
-- `GET /v1/health`: engine metadata and implemented capabilities;
+- `GET /v1/health`: engine metadata and compact capability identifiers;\n- `GET /v1/capabilities`: versioned capability inventory and active resource limits;
 - `GET /`: local dashboard showing the server-produced trace;
 - CLI: deterministic demonstration, local server, and proof-object file verification.
 
