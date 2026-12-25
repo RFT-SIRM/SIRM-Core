@@ -129,6 +129,15 @@ class AuditStore:
         except (OSError, sqlite3.Error) as exc:
             raise AuditStoreError("could not initialize audit database") from exc
 
+        if verify_on_open:
+            report = self.verify()
+            if not report["valid"]:
+                raise AuditStoreError(
+                    "audit ledger failed startup integrity verification: "
+                    + "; ".join(report["errors"][:5])
+                )
+            self._startup_verification = report
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(
             self.path,
