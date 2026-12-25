@@ -103,3 +103,52 @@ def test_benchmark_rejects_nonexistent_provenance_source(tmp_path):
 
     with pytest.raises(BenchmarkError, match="source_reference"):
         run_benchmark(invalid_corpus, repeats=1)
+
+
+
+def test_benchmark_counts_evidence_leaked_on_a_refusal_as_false_acceptance(monkeypatch):
+    import sirm_core.benchmark as benchmark_module
+
+    original_dispatch = benchmark_module.dispatch_post
+
+    def contradictory_dispatch(path, raw_body, runtime):
+        status, payload, content_type = original_dispatch(path, raw_body, runtime)
+        if path == "/v1/compute" and b'"operation":"det"' in raw_body:
+            response = json.loads(payload.decode("utf-8"))
+            assert response["status"] == "UNSUPPORTED"
+            response["evidence"] = {"label": "EXACT_COMPUTATION"}
+            payload = json.dumps(
+                response, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        return status, payload, content_type
+
+    monkeypatch.setattr(benchmark_module, "dispatch_post", contradictory_dispatch)
+    report = run_benchmark(CORPUS, repeats=1)
+    target = next(item for item in report["cases"] if item["id"] == "unsupported-determinant")
+
+    assert report["status"] == "FAIL"
+    assert target["correct"] is False
+    assert target["false_acceptance"] is True
+    assert report["metrics"]["false_acceptances_on_negative_cases"] == 1
+
+
+def test_benchmark_rejects_a_source_reference_to_a_missing_symbol(tmp_path):
+    document = json.loads(CORPUS.read_text(encoding="utf-8"))
+    document["cases"][0]["source_reference"] = "tests/test_runtime.py::test_missing_symbol"
+    invalid_corpus = tmp_path / "invalid-symbol-corpus.json"
+    invalid_corpus.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(BenchmarkError, match="symbol"):
+        run_benchmark(invalid_corpus, repeats=1)
+
+
+def test_contradictory_proof_assumption_stays_conditional():
+    report = run_benchmark(CORPUS, repeats=1)
+    case = next(
+        item for item in report["cases"]
+        if item["id"] == "proof-contradictory-assumption"
+    )
+
+    assert case["expected_status"] == "CONDITIONALLY_KERNEL_CHECKED"
+    assert case["actual_status"] == "CONDITIONALLY_KERNEL_CHECKED"
+    assert case["correct"] is True
