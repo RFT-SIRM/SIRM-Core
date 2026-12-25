@@ -190,5 +190,5 @@ def test_benchmark_counts_a_transient_false_acceptance_on_any_repeat(monkeypatch
         sum(case["expected_status"] in {"UNSUPPORTED", "REJECTED"} for case in report["cases"]) * 2
     )
     assert report["metrics"]["false_acceptance_rate_on_negative_cases"] == (
-        1 / negative_attempt_count
+        round(1 / negative_attempt_count, 6)
     )
