@@ -77,3 +77,14 @@ def test_server_refuses_remote_binding():
 
     with pytest.raises(ValueError, match="not implemented in v0.1"):
         serve("0.0.0.0", 8765)
+
+
+def test_large_json_integer_is_rejected_as_protocol_error():
+    raw = b'{"unused":' + (b"9" * 5000) + b"}"
+    status, payload, _ = dispatch_post(
+        "/v1/compute", raw, SIRMRuntime()
+    )
+    assert status == 400
+    data = json.loads(payload)
+    assert data["status"] == "REJECTED"
+    assert "invalid UTF-8 JSON request" in data["error"]
