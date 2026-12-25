@@ -78,3 +78,11 @@ def test_unconditional_proof_gets_unconditional_kernel_label():
     assert response["evidence"]["assumption_count"] == 0
     assert response["evidence"]["primary_checker"] == "ACCEPTED"
     assert response["evidence"]["independent_verifier"] == "ACCEPTED"
+
+
+
+def test_proof_object_byte_limit_is_enforced_before_decoding():
+    oversized = "x" * (2 * 1024 * 1024 + 1)
+
+    with pytest.raises(RuntimeRejected, match="proof object exceeds 2 MiB"):
+        SIRMRuntime().verify_proof_object(oversized)

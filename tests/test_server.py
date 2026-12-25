@@ -6,7 +6,7 @@
 import json
 
 from sirm_core.runtime import SIRMRuntime
-from sirm_core.server import dispatch_get, dispatch_post
+from sirm_core.server import MAX_HTTP_BODY, dispatch_get, dispatch_post
 
 
 def test_health_endpoint_reports_pinned_engine():
@@ -131,3 +131,42 @@ def test_large_json_integer_is_rejected_as_protocol_error():
     data = json.loads(payload)
     assert data["status"] == "REJECTED"
     assert "invalid UTF-8 JSON request" in data["error"]
+
+
+
+def test_http_body_limit_returns_payload_too_large():
+    raw = b" " * (MAX_HTTP_BODY + 1)
+
+    status, payload, _ = dispatch_post("/v1/compute", raw, SIRMRuntime())
+
+    assert status == 413
+    data = json.loads(payload)
+    assert data["status"] == "REJECTED"
+    assert data["error_detail"]["code"] == "HTTP_BODY_LIMIT_EXCEEDED"
+
+
+def test_deep_json_is_rejected_by_expression_depth_limit():
+    nested = (
+        b'{"op":"neg","value":' * 1200
+        + b'{"op":"q","numerator":"1","denominator":"1"}'
+        + b"}" * 1200
+    )
+    raw = (
+        b'{"kind":"scalar-expression","field":"Q","expression":'
+        + nested
+        + b"}"
+    )
+
+    status, payload, _ = dispatch_post("/v1/compute", raw, SIRMRuntime())
+
+    assert status in {400, 422}
+    data = json.loads(payload)
+    assert data["status"] == "REJECTED"
+    if status == 400:
+        # Some supported Python runtimes reject the nesting in the JSON parser.
+        assert data["error_detail"]["code"] == "INVALID_JSON"
+    elif status == 422:
+        # Others parse it and then reject it at the AST depth budget.
+        assert data["error_detail"]["code"] == "EXPRESSION_DEPTH_EXCEEDED"
+    else:
+        assert data["error_detail"]["code"] == "EXPRESSION_DEPTH_EXCEEDED"

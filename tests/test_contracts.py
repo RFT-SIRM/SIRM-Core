@@ -7,7 +7,7 @@ from fractions import Fraction
 
 import pytest
 
-from sirm_core.contracts import ContractError, parse_rational
+from sirm_core.contracts import MAX_INTEGER_DIGITS, ContractError, parse_rational
 
 
 def test_parse_canonical_rational():
@@ -31,3 +31,18 @@ def test_parse_canonical_rational():
 def test_reject_noncanonical_rational(value):
     with pytest.raises(ContractError):
         parse_rational(value)
+
+
+
+def test_rational_integer_digit_limit_accepts_boundary_and_rejects_one_over():
+    at_limit = {"numerator": "9" * MAX_INTEGER_DIGITS, "denominator": "1"}
+    assert parse_rational(at_limit).numerator > 0
+
+    over_limit = {
+        "numerator": "9" * (MAX_INTEGER_DIGITS + 1),
+        "denominator": "1",
+    }
+    with pytest.raises(ContractError) as captured:
+        parse_rational(over_limit)
+
+    assert captured.value.code == "INTEGER_LIMIT_EXCEEDED"
