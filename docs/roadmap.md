@@ -5,7 +5,7 @@ A milestone is complete only after its implementation and acceptance tests pass 
 ## M0 — reproducible foundation
 - [x] Provider-independent project boundary and pinned ARITHION v0.2.1 dependency.
 - [x] Python packaging, CLI, local HTTP service, and Python 3.11/3.13 CI.
-- [x] CI acceptance: run #13 passed compilation, 29 tests per Python runtime, and the deterministic demo.
+- [x] Current main acceptance: GitHub Actions run [51796420658](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51796420658) on commit `61bac20f3b435d2d593fe415ea7f3f13b885b04f` passed both Python jobs, compilation, the test suite, and the deterministic demo.
 - [ ] Branch protection and release workflow.
 
 ## M1 — exact mathematical execution
@@ -28,7 +28,9 @@ A milestone is complete only after its implementation and acceptance tests pass 
 - [x] Browser console backed by the server API.
 - [x] Server-produced execution traces.
 - [x] CLI demonstration and proof-object file verification.
-- [ ] Capability negotiation and optional redacted local audit persistence.
+- [x] Versioned capability registry exposed through `GET /v1/capabilities`; health capability IDs are derived from the same registry.
+- [x] Recognized but unimplemented operations return structured `UNSUPPORTED` responses without execution or an evidence label.
+- [ ] Optional redacted local audit persistence with an explicit retention policy.
 
 ## M4 — model-provider adapters and controlled tool loop
 - [x] Provider-neutral request/response/tool-call contract.
@@ -63,8 +65,7 @@ Remote deployment remains disabled until these controls are implemented.
 - [x] Establish the initial BUSL-1.1 source-available license baseline: Additional Use Grant None; Change Date 2030-12-25; Change License GPL-2.0-or-later.
 - [x] Separate the SIRM-Core license from the pinned ARITHION Apache-2.0 dependency and document third-party notices.
 - [ ] Obtain legal review of copyright ownership, BUSL parameters, and the production-use boundary before accepting customers.
-- [ ] Confirm a dedicated licensing contact and, if applicable, RFT-SIRM legal entity and organization identifier.
-- [ ] Establish pricing, support boundaries, version lifecycle, and security disclosure process.
+- [ ] Establish pricing, licensing contact, support boundaries, version lifecycle, and security disclosure process.
 - [ ] Release v0.1.0 only after M0–M3 acceptance and green CI.
 - [ ] Archive the exact tagged release in Zenodo and verify the resulting DOI metadata.
 
@@ -78,4 +79,4 @@ Remote deployment remains disabled until these controls are implemented.
 
 ## Current boundary
 
-The current implementation contains the working M0 foundations and the implemented M1–M3 operation sets. Provider integrations, benchmark claims, remote production security, hosted product features, and a commercial support operation remain planned, not implemented.
+The current implementation contains the working M0 foundations and the implemented M1–M3 operation sets, including the versioned capability registry and structured unsupported-operation responses. Optional audit persistence remains planned. Provider integrations, benchmark claims, remote production security, hosted product features, and a commercial support operation remain planned, not implemented.
