@@ -284,6 +284,16 @@ class AuditStore:
                         entry_hash,
                     ),
                 )
+                committed_page_count = int(
+                    connection.execute("PRAGMA page_count").fetchone()[0]
+                )
+                committed_page_size = int(
+                    connection.execute("PRAGMA page_size").fetchone()[0]
+                )
+                if committed_page_count * committed_page_size > self.max_bytes:
+                    raise AuditStoreError(
+                        "audit storage limit reached; no result was released"
+                    )
                 connection.commit()
                 record["entry_hash"] = entry_hash
                 return record
