@@ -97,7 +97,7 @@ The initial SIRM-Core implementation is a working mathematical runtime, not a mo
 - **Proof-object verification:** identical canonical bytes are checked by the primary ARITHION path and an independent Fraction-based verifier.
 - **Evidence classification:** unconditional and conditional proof checks receive different labels; assumptions are never silently discharged.
 - **Visible runtime:** HTTP API, browser dashboard, CLI demonstration, and ordered per-run traces.
-- **Persistent audit ledger:** each POST request reaching the dispatcher is recorded, including successful, unsupported, malformed, and rejected outcomes. The SQLite ledger is append-only through database triggers and has a SHA-256 hash chain with a verification and export CLI.
+- **Persistent audit ledger:** each POST request reaching the dispatcher is recorded, including successful, unsupported, malformed, and rejected outcomes. Startup verifies the existing SHA-256 chain before the server begins accepting requests; a damaged history blocks service startup. The append-only SQLite ledger has verification/export commands and explicit storage ceilings.
 - **Privacy default:** request bodies are not stored unless `--store-payloads` is explicitly enabled; request digests, responses, engine metadata, and traces are stored.
 - **Fail-closed audit writes:** when a configured ledger cannot be written, the API returns `503 AUDIT_PERSISTENCE_FAILED` and does not release the computed result.
 - **Capability registry:** `GET /v1/capabilities` serves a versioned inventory of implemented operations. Recognized but unavailable operations return `UNSUPPORTED` and are never executed.
@@ -145,7 +145,7 @@ Run the deterministic adversarial benchmark corpus:
 python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2
 ```
 
-The benchmark reports exact-result accuracy, proof-evidence classification, safe refusal accuracy, false acceptance (including evidence/result leakage on refused tasks), reproducibility, corpus provenance, request-digest matching, and in-process latency. CI runs it on both supported Python versions and archives the JSON report. Provider tokens and monetary cost remain unmeasured until provider adapters and pricing instrumentation are implemented. See the [benchmark methodology](benchmarks/README.md).
+The current versioned corpus contains 18 cases, including a deliberately false premise (1 = 2) that must remain conditional. The benchmark reports exact-result accuracy, proof-evidence classification, safe refusal accuracy, false acceptance (including evidence/result leakage on refused tasks), reproducibility, corpus provenance, request-digest matching, and in-process latency. CI runs it on both supported Python versions and archives the JSON report. Provider tokens and monetary cost remain unmeasured until provider adapters and pricing instrumentation are implemented. See the [benchmark methodology](benchmarks/README.md).
 
 The HTTP service binds to loopback. A separate deployment gateway may provide external access, but authentication, authorization, tenant isolation, TLS termination, quotas, and gateway security must be enforced at that boundary. The audit database itself is never exposed through an HTTP endpoint. See the [audit ledger policy](docs/audit-ledger.md).
 
