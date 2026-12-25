@@ -6,7 +6,7 @@ A language model, API client, or user-supplied string cannot assign an evidence 
 
 The label describes exactly what was checked. It must not be broadened in user interfaces, logs, reports, benchmarks, or marketing copy.
 
-## Labels
+## Evidence labels
 
 | Label | Issued when | Does not mean |
 |---|---|---|
@@ -14,9 +14,14 @@ The label describes exactly what was checked. It must not be broadened in user i
 | `KERNEL_CHECKED` | ARITHION primary proof-object v2 decoder/kernel and independent Fraction-based verifier accept the same canonical bytes, with an empty assumption context. | Formal verification of the Python programs or truth of an externally supplied premise. |
 | `CONDITIONALLY_KERNEL_CHECKED` | Both verification paths accept the proof object and its assumption context is non-empty. | Proof of the assumptions, consistency, satisfiability, or unconditional truth. |
 | `REJECTED` | A contract, type, resource, proof, or cross-verifier check fails. | That the underlying mathematical proposition is false in every interpretation. |
-| `UNSUPPORTED` | Reserved for a future capability-negotiation response when a valid task lies outside the installed capability set. | A computation or verification attempt. |
 
-The capability registry is the source of truth for operations implemented by the running build. A syntactically valid request for a recognized but unavailable operation returns `UNSUPPORTED`; malformed contracts, unknown syntax, invalid types, and resource-limit violations return `REJECTED`. `UNSUPPORTED` never represents a computation attempt and never receives an evidence label.
+## Capability outcome
+
+`UNSUPPORTED` is an operation-resolution status, not an evidence label. The runtime returns it when a syntactically valid request names an operation that this build recognizes but does not implement. The response carries `CAPABILITY_UNAVAILABLE` and the capability identifier; no computation is performed, no result is accepted, and no evidence label is assigned.
+
+The current recognized-but-unavailable operations are scalar `div` and `pow_int`, and matrix `det` and `commutator`. They are intentionally excluded from the implemented capability inventory. Unknown operation names, malformed contracts, invalid types, and resource-limit violations remain `REJECTED`.
+
+The capability registry is the source of truth for operations implemented by the running build. A client must not infer support from an operation being recognized by the request parser.
 
 ## Proof-object v2 assumptions
 

@@ -57,7 +57,7 @@ A future model may help explain the result, but the explanation layer must prese
 
 ## 4. Runtime flow
 
-The provider edge is planned. The direct structured-task path and mathematical/evidence paths below are implemented.
+The provider edge is planned. The direct structured-task path and mathematical/evidence paths below are implemented. Machine-readable capability discovery is also implemented through `GET /v1/capabilities`.
 
 ```mermaid
 flowchart TD
@@ -82,9 +82,12 @@ flowchart TD
 
 - `POST /v1/compute`: scalar expressions over Q/Q(i) and finite matrix add/multiply/trace over Q/Q(i);
 - `POST /v1/verify/proof-object-v2`: dual verification of canonical ARITHION proof-object v2;
-- `GET /v1/health`: engine metadata and compact capability identifiers;\n- `GET /v1/capabilities`: versioned capability inventory and active resource limits;
+- `GET /v1/health`: engine metadata and compact capability identifiers;
+- `GET /v1/capabilities`: versioned capability inventory and active resource limits, served from the same registry used to derive health capability identifiers;
 - `GET /`: local dashboard showing the server-produced trace;
 - CLI: deterministic demonstration, local server, and proof-object file verification.
+
+The capability inventory contains the implemented scalar operations add/subtract/multiply/negate over Q and Q(i), matrix add/multiply/trace over Q and Q(i), and proof-object v2 dual verification. Recognized but unavailable scalar operations (`div`, `pow_int`) and matrix operations (`det`, `commutator`) are not advertised as implemented; valid requests for them return `UNSUPPORTED` and are not executed.
 
 The server runs on loopback by default. Remote binding, authentication, tenant isolation, persistence, billing, and hosted service operation are not implemented.
 
@@ -106,7 +109,6 @@ The local HTTP service is loopback-only until production security is implemented
 - controlled tool loop with allowlisted operations and strict argument schemas;
 - model-independent task/run records and replay;
 - cancellation, retries, timeouts, token and cost accounting;
-- machine-readable capability negotiation;
 - reproducible model-only versus model-plus-SIRM-Core benchmarks;
 - remote deployment, authentication, tenant isolation, and production security;
 - multi-user interface, enterprise packaging, and MCP server.

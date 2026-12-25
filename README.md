@@ -94,6 +94,7 @@ The initial SIRM-Core implementation is a working mathematical runtime, not a mo
 - **Proof-object verification:** identical canonical bytes are checked by the primary ARITHION path and an independent Fraction-based verifier.
 - **Evidence classification:** unconditional and conditional proof checks receive different labels; assumptions are never silently discharged.
 - **Visible runtime:** local HTTP API, browser dashboard, CLI demonstration, and ordered per-run traces.
+- **Capability registry:** `GET /v1/capabilities` serves a versioned inventory of implemented operations. Recognized but unavailable operations return `UNSUPPORTED` and are never executed.
 - **Reproducible checks:** CI on Python 3.11 and 3.13.
 
 ## Evidence is classified, not advertised
