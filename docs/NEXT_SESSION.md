@@ -16,7 +16,8 @@ Read this file before changing the repository in a new session.
 - Repository: `RFT-SIRM/SIRM-Core`
 - Default branch: `Основной` (do not assume it is named `main`).
 - Inspect the actual current branch head, changed files, and newest workflow runs before editing.
-- The previous verified implementation baseline passed 29 tests on Python 3.11 and 29 tests on Python 3.13 in GitHub Actions run #13. The SIRM terminology, citation metadata, and licensing changes must be checked by a new CI run before being treated as accepted.
+- The SIRM terminology, citation metadata, licensing baseline, and source headers were validated by GitHub Actions run [#15](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51788007190) on commit `a3887605daf55b9010d207ad4db38d715616b2f7`: Python 3.11 and 3.13 passed 34 tests each, compilation, and the deterministic demo.
+- The README-only terminology clarification is commit `8ba0684a44b4b14800d434ad7871079c41bfce6a`. Always inspect the newest workflow run for the current HEAD before a release.
 - Do not create a GitHub release or Zenodo DOI until source, licensing, metadata, and CI are confirmed.
 
 ## Current functional boundary
