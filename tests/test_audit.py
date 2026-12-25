@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: BUSL-1.1
+# Copyright (c) 2026 Evgeny Zaprudnov
+# Change Date: 2030-12-25
+# Change License: GPL-2.0-or-later
+
+import hashlib
+import json
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from sirm_core.audit import AuditStore, AuditStoreError, GENESIS_HASH
+from sirm_core.runtime import SIRMRuntime
+from sirm_core.server import dispatch_get, dispatch_post
+
+
+def _digest(value):
+    encoded = json.dumps(
+        value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _append(store, number, *, payload=None):
+    request = {"task": number}
+    return store.append(
+        run_id=f"run-{number}",
+        operation="test",
+        outcome="EXACT_COMPUTATION",
+        request_sha256=_digest(request),
+        response={"value": number},
+        trace=[{"sequence": 1, "stage": "test", "status": "PASS"}],
+        engine={"name": "test-engine", "version": "1"},
+        evidence_label="EXACT_COMPUTATION",
+        request_payload=request if payload is None else payload,
+    )
+
+
+def test_ledger_appends_and_verifies_hash_chain(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    first = _append(store, 1)
+    second = _append(store, 2)
+
+    report = store.verify()
+
+    assert first["sequence"] == 1
+    assert first["previous_hash"] == GENESIS_HASH
+    assert second["sequence"] == 2
+    assert second["previous_hash"] == first["entry_hash"]
+    assert report["valid"] is True
+    assert report["entries_checked"] == 2
+    assert report["last_entry_hash"] == second["entry_hash"]
+
+
+def test_ledger_defaults_to_digest_only_and_payload_capture_is_opt_in(tmp_path):
+    default_store = AuditStore(tmp_path / "default.sqlite3")
+    request = {"private_value": "not stored by default"}
+    first = default_store.append(
+        run_id="default",
+        operation="test",
+        outcome="REJECTED",
+        request_sha256=_digest(request),
+        response={"status": "REJECTED"},
+        trace=[],
+        engine={},
+        request_payload=request,
+    )
+    assert first["request"] is None
+
+    payload_store = AuditStore(tmp_path / "payload.sqlite3", store_payloads=True)
+    second = payload_store.append(
+        run_id="payload",
+        operation="test",
+        outcome="EXACT_COMPUTATION",
+        request_sha256=_digest(request),
+        response={"status": "EXACT_COMPUTATION"},
+        trace=[],
+        engine={},
+        request_payload=request,
+    )
+    assert second["request"] == request
+    assert payload_store.verify()["valid"] is True
+
+
+def test_ledger_rejects_update_and_delete(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    connection = sqlite3.connect(store.path)
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute(
+                "UPDATE audit_entries SET outcome = 'ACCEPTED' WHERE sequence = 1"
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute("DELETE FROM audit_entries WHERE sequence = 1")
+    finally:
+        connection.close()
+
+
+def test_verifier_detects_manual_database_tampering(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    connection = sqlite3.connect(store.path)
+    try:
+        connection.execute("DROP TRIGGER audit_entries_no_update")
+        connection.execute(
+            "UPDATE audit_entries SET response_json = '{\"value\":999}' "
+            "WHERE sequence = 1"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    report = store.verify()
+    assert report["valid"] is False
+    assert "response_hash_mismatch_at:1" in report["errors"]
+    assert "entry_hash_mismatch_at:1" in report["errors"]
+
+
+def test_export_requires_valid_chain_and_does_not_overwrite(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    output = tmp_path / "export.jsonl"
+
+    assert store.export_jsonl(output) == 1
+    exported = json.loads(output.read_text(encoding="utf-8"))
+    assert exported["entry_hash"] == store.verify()["last_entry_hash"]
+    with pytest.raises(AuditStoreError, match="already exists"):
+        store.export_jsonl(output)
+
+
+def test_concurrent_appends_remain_ordered_and_verifiable(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(lambda number: _append(store, number), range(24)))
+
+    report = store.verify()
+    assert report["valid"] is True
+    assert report["entries_checked"] == 24
+    assert [item["sequence"] for item in store.iter_entries()] == list(range(1, 25))
+
+
+def test_http_success_and_rejections_are_persisted(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    runtime = SIRMRuntime()
+    runtime.audit_store = store
+
+    valid_task = {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {"op": "q", "numerator": "7", "denominator": "9"},
+    }
+    status, payload, _ = dispatch_post(
+        "/v1/compute", json.dumps(valid_task).encode("utf-8"), runtime
+    )
+    assert status == 200
+    assert json.loads(payload)["status"] == "EXACT_COMPUTATION"
+
+    unsupported_task = {
+        "kind": "matrix",
+        "operation": "det",
+        "field": "Q",
+        "left": [[{"numerator": "1", "denominator": "1"}]],
+    }
+    status, payload, _ = dispatch_post(
+        "/v1/compute", json.dumps(unsupported_task).encode("utf-8"), runtime
+    )
+    assert status == 422
+    assert json.loads(payload)["status"] == "UNSUPPORTED"
+
+    status, payload, _ = dispatch_post(
+        "/v1/compute", b'{"kind":"scalar-expression","kind":"matrix"}', runtime
+    )
+    assert status == 400
+    assert json.loads(payload)["status"] == "REJECTED"
+
+    entries = list(store.iter_entries())
+    assert [entry["outcome"] for entry in entries] == [
+        "EXACT_COMPUTATION",
+        "UNSUPPORTED",
+        "REJECTED",
+    ]
+    assert all(entry["request"] is None for entry in entries)
+    assert store.verify()["valid"] is True
+
+
+def test_health_reports_audit_configuration_without_exposing_path(tmp_path):
+    store = AuditStore(tmp_path / "private" / "audit.sqlite3")
+    runtime = SIRMRuntime()
+    runtime.audit_store = store
+
+    status, payload, _ = dispatch_get("/v1/health", runtime)
+    data = json.loads(payload)
+
+    assert status == 200
+    assert data["audit"]["configured"] is True
+    assert data["audit"]["backend"] == "sqlite"
+    assert data["audit"]["entry_count"] == 0
+    assert str(tmp_path) not in payload.decode("utf-8")
+
+
+def test_request_is_not_released_when_audit_write_fails():
+    class BrokenStore:
+        def append(self, **kwargs):
+            raise AuditStoreError("simulated disk failure")
+
+    runtime = SIRMRuntime()
+    runtime.audit_store = BrokenStore()
+    task = {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {"op": "q", "numerator": "1", "denominator": "1"},
+    }
+
+    status, payload, _ = dispatch_post(
+        "/v1/compute", json.dumps(task).encode("utf-8"), runtime
+    )
+
+    assert status == 503
+    response = json.loads(payload)
+    assert response["status"] == "REJECTED"
+    assert response["error_detail"]["code"] == "AUDIT_PERSISTENCE_FAILED"
+    assert "result was not released" in response["error"]
