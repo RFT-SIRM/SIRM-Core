@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -461,6 +462,280 @@ class AuditStore:
                 connection.close()
         for row in rows:
             yield self._record_from_row(row)
+
+    @staticmethod
+    def _load_hmac_key(key_file: str | Path | None) -> bytes | None:
+        if key_file is None:
+            return None
+        path = Path(key_file).expanduser()
+        if path.is_symlink() or not path.is_file():
+            raise AuditStoreError("audit HMAC key must be a regular, non-symlink file")
+        try:
+            metadata = path.stat()
+            if os.name == "posix" and metadata.st_mode & 0o077:
+                raise AuditStoreError(
+                    "audit HMAC key permissions must not grant group or other access"
+                )
+            key = path.read_bytes()
+        except OSError as exc:
+            raise AuditStoreError("could not read audit HMAC key") from exc
+        if len(key) < 32:
+            raise AuditStoreError("audit HMAC key must contain at least 32 bytes")
+        return key
+
+    @staticmethod
+    def _file_sha256(path: Path) -> str:
+        digest = hashlib.sha256()
+        try:
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        except OSError as exc:
+            raise AuditStoreError("could not hash audit backup file") from exc
+        return digest.hexdigest()
+
+    @staticmethod
+    def _fsync_directory(path: Path) -> None:
+        if os.name == "posix":
+            descriptor = os.open(path, os.O_RDONLY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+
+    def create_backup(
+        self,
+        output_dir: str | Path,
+        *,
+        key_file: str | Path | None = None,
+    ) -> dict[str, Any]:
+        """Create and verify a SQLite snapshot; the database contents are not encrypted."""
+        destination = Path(output_dir).expanduser()
+        if destination.is_symlink() or destination.exists():
+            raise AuditStoreError("audit backup destination already exists or is unsafe")
+        key = self._load_hmac_key(key_file)
+        _ensure_private_directory(destination.parent)
+        try:
+            destination.mkdir(mode=0o700)
+            if os.name == "posix":
+                os.chmod(destination, 0o700)
+        except FileExistsError as exc:
+            raise AuditStoreError("audit backup destination already exists") from exc
+        except OSError as exc:
+            raise AuditStoreError("could not create audit backup directory") from exc
+
+        database_path = destination / "audit.sqlite3"
+        manifest_path = destination / "manifest.json"
+        try:
+            source_report = self.verify()
+            if not source_report["valid"]:
+                raise AuditStoreError("source audit chain is invalid; backup refused")
+
+            descriptor = os.open(
+                database_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
+            )
+            os.close(descriptor)
+            source = self._connect()
+            target = sqlite3.connect(database_path, timeout=10)
+            try:
+                source.backup(target)
+                target.commit()
+            except sqlite3.Error as exc:
+                raise AuditStoreError("could not create consistent SQLite backup") from exc
+            finally:
+                target.close()
+                source.close()
+            if os.name == "posix":
+                os.chmod(database_path, 0o600)
+
+            snapshot = AuditStore(
+                database_path,
+                create=False,
+                verify_on_open=False,
+                max_bytes=max(self.max_bytes, database_path.stat().st_size + 65536),
+            )
+            report = snapshot.verify()
+            if not report["valid"]:
+                raise AuditStoreError("backup snapshot failed audit-chain verification")
+
+            manifest: dict[str, Any] = {
+                "backup_format_version": 1,
+                "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                "database_file": "audit.sqlite3",
+                "database_sha256": self._file_sha256(database_path),
+                "schema_version": SCHEMA_VERSION,
+                "entries_checked": report["entries_checked"],
+                "last_entry_hash": report["last_entry_hash"],
+                "authentication": "HMAC-SHA256" if key is not None else "none",
+            }
+            if key is not None:
+                manifest["auth_tag"] = hmac.new(
+                    key,
+                    _canonical_json(manifest).encode("utf-8"),
+                    hashlib.sha256,
+                ).hexdigest()
+            encoded = (_canonical_json(manifest) + "\n").encode("utf-8")
+            descriptor = os.open(
+                manifest_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
+            )
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            with database_path.open("rb") as stream:
+                os.fsync(stream.fileno())
+            self._fsync_directory(destination)
+            self._fsync_directory(destination.parent)
+            return {
+                "backup_dir": str(destination),
+                "database_sha256": manifest["database_sha256"],
+                "entries_checked": report["entries_checked"],
+                "last_entry_hash": report["last_entry_hash"],
+                "authenticated": key is not None,
+            }
+        except (AuditStoreError, OSError, sqlite3.Error, ValueError) as exc:
+            try:
+                for item in destination.iterdir():
+                    if item.is_file() or item.is_symlink():
+                        item.unlink(missing_ok=True)
+                destination.rmdir()
+            except OSError:
+                pass
+            if isinstance(exc, AuditStoreError):
+                raise
+            raise AuditStoreError("could not complete audit backup") from exc
+
+    @classmethod
+    def verify_backup(
+        cls,
+        backup_dir: str | Path,
+        *,
+        key_file: str | Path | None = None,
+    ) -> dict[str, Any]:
+        """Verify backup digest, optional HMAC, SQLite integrity, and the audit chain."""
+        directory = Path(backup_dir).expanduser()
+        if directory.is_symlink() or not directory.is_dir():
+            raise AuditStoreError("audit backup must be a regular directory")
+        manifest_path = directory / "manifest.json"
+        database_path = directory / "audit.sqlite3"
+        if (
+            manifest_path.is_symlink()
+            or database_path.is_symlink()
+            or not manifest_path.is_file()
+            or not database_path.is_file()
+        ):
+            raise AuditStoreError("audit backup is missing required regular files")
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise AuditStoreError("audit backup manifest is unreadable") from exc
+        if not isinstance(manifest, dict) or manifest.get("backup_format_version") != 1:
+            raise AuditStoreError("unsupported audit backup manifest")
+        if manifest.get("database_file") != "audit.sqlite3":
+            raise AuditStoreError("invalid database filename in audit manifest")
+        if manifest.get("schema_version") != SCHEMA_VERSION:
+            raise AuditStoreError("unsupported audit backup schema version")
+
+        database_digest = cls._file_sha256(database_path)
+        if not hmac.compare_digest(
+            str(manifest.get("database_sha256", "")), database_digest
+        ):
+            raise AuditStoreError("audit backup database digest mismatch")
+
+        authentication = manifest.get("authentication")
+        authenticated = False
+        if authentication == "HMAC-SHA256":
+            key = cls._load_hmac_key(key_file)
+            if key is None:
+                raise AuditStoreError("this backup requires its HMAC key for verification")
+            auth_tag = manifest.get("auth_tag")
+            unsigned = {name: value for name, value in manifest.items() if name != "auth_tag"}
+            expected = hmac.new(
+                key, _canonical_json(unsigned).encode("utf-8"), hashlib.sha256
+            ).hexdigest()
+            if not isinstance(auth_tag, str) or not hmac.compare_digest(auth_tag, expected):
+                raise AuditStoreError("audit backup HMAC verification failed")
+            authenticated = True
+        elif authentication == "none":
+            if "auth_tag" in manifest:
+                raise AuditStoreError("unsigned audit backup must not contain an auth tag")
+            if key_file is not None:
+                raise AuditStoreError("an HMAC key was supplied for an unsigned backup")
+        else:
+            raise AuditStoreError("unsupported audit backup authentication scheme")
+
+        snapshot = cls(database_path, create=False, verify_on_open=False)
+        report = snapshot.verify()
+        if not report["valid"]:
+            raise AuditStoreError("audit backup ledger integrity verification failed")
+        if (
+            report["entries_checked"] != manifest.get("entries_checked")
+            or report["last_entry_hash"] != manifest.get("last_entry_hash")
+        ):
+            raise AuditStoreError("audit backup manifest does not match the ledger")
+        return {
+            "valid": True,
+            "authenticated": authenticated,
+            "database_sha256": database_digest,
+            "entries_checked": report["entries_checked"],
+            "last_entry_hash": report["last_entry_hash"],
+            "backup_dir": str(directory),
+        }
+
+    @classmethod
+    def restore_backup(
+        cls,
+        backup_dir: str | Path,
+        destination: str | Path,
+        *,
+        key_file: str | Path | None = None,
+    ) -> dict[str, Any]:
+        """Restore a verified backup to a new database path without overwriting."""
+        verification = cls.verify_backup(backup_dir, key_file=key_file)
+        destination_path = Path(destination).expanduser()
+        if destination_path.is_symlink() or destination_path.exists():
+            raise AuditStoreError("audit restore destination already exists or is unsafe")
+        _ensure_private_directory(destination_path.parent)
+        try:
+            descriptor = os.open(
+                destination_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
+            )
+            os.close(descriptor)
+            source = sqlite3.connect(Path(backup_dir).expanduser() / "audit.sqlite3")
+            target = sqlite3.connect(destination_path)
+            try:
+                source.backup(target)
+                target.commit()
+            except sqlite3.Error as exc:
+                raise AuditStoreError("could not restore SQLite audit database") from exc
+            finally:
+                target.close()
+                source.close()
+            if os.name == "posix":
+                os.chmod(destination_path, 0o600)
+            restored = cls(destination_path, create=False, verify_on_open=False)
+            report = restored.verify()
+            if (
+                not report["valid"]
+                or report["entries_checked"] != verification["entries_checked"]
+                or report["last_entry_hash"] != verification["last_entry_hash"]
+            ):
+                raise AuditStoreError("restored audit database failed verification")
+            with destination_path.open("rb") as stream:
+                os.fsync(stream.fileno())
+            cls._fsync_directory(destination_path.parent)
+            return {
+                "restored": True,
+                "destination": str(destination_path),
+                "entries_checked": report["entries_checked"],
+                "last_entry_hash": report["last_entry_hash"],
+                "authenticated_backup": verification["authenticated"],
+            }
+        except (AuditStoreError, OSError, sqlite3.Error) as exc:
+            destination_path.unlink(missing_ok=True)
+            if isinstance(exc, AuditStoreError):
+                raise
+            raise AuditStoreError("could not restore audit backup") from exc
 
     def export_jsonl(self, output_path: str | Path) -> int:
         """Export a verified ledger to a new, owner-readable JSONL file."""

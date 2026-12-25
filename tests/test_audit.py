@@ -313,3 +313,128 @@ def test_audit_storage_limit_is_configurable_from_environment(tmp_path, monkeypa
     assert store.status()["max_bytes"] == 65536
     with pytest.raises(AuditStoreError, match="at least 65536"):
         AuditStore(tmp_path / "invalid.sqlite3", max_bytes=1)
+
+
+
+def test_backup_creates_consistent_hmac_authenticated_snapshot_and_restores(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    _append(store, 2)
+    key_file = tmp_path / "audit-backup.key"
+    key_file.write_bytes(b"k" * 32)
+    key_file.chmod(0o600)
+    backup_dir = tmp_path / "backup-001"
+
+    created = store.create_backup(backup_dir, key_file=key_file)
+    verified = AuditStore.verify_backup(backup_dir, key_file=key_file)
+
+    assert created["authenticated"] is True
+    assert verified["valid"] is True
+    assert verified["authenticated"] is True
+    assert verified["entries_checked"] == 2
+    assert (backup_dir / "audit.sqlite3").stat().st_mode & 0o777 == 0o600
+    assert (backup_dir / "manifest.json").stat().st_mode & 0o777 == 0o600
+
+    restored_path = tmp_path / "restored.sqlite3"
+    restored = AuditStore.restore_backup(backup_dir, restored_path, key_file=key_file)
+    restored_store = AuditStore(restored_path)
+    assert restored["restored"] is True
+    assert restored["authenticated_backup"] is True
+    assert restored_store.verify()["entries_checked"] == 2
+    third = _append(restored_store, 3)
+    assert third["sequence"] == 3
+    assert restored_store.verify()["valid"] is True
+
+
+def test_backup_verification_rejects_missing_or_wrong_hmac_key(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    key_file = tmp_path / "audit-backup.key"
+    key_file.write_bytes(b"a" * 32)
+    key_file.chmod(0o600)
+    wrong_key = tmp_path / "wrong.key"
+    wrong_key.write_bytes(b"b" * 32)
+    wrong_key.chmod(0o600)
+    backup_dir = tmp_path / "signed"
+    store.create_backup(backup_dir, key_file=key_file)
+
+    with pytest.raises(AuditStoreError, match="requires its HMAC key"):
+        AuditStore.verify_backup(backup_dir)
+    with pytest.raises(AuditStoreError, match="HMAC verification failed"):
+        AuditStore.verify_backup(backup_dir, key_file=wrong_key)
+
+
+def test_backup_verification_rejects_manifest_and_database_tampering(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    backup_dir = tmp_path / "tampered"
+    store.create_backup(backup_dir)
+
+    manifest_path = backup_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["entries_checked"] = 99
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(AuditStoreError, match="manifest does not match"):
+        AuditStore.verify_backup(backup_dir)
+
+    manifest["database_sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(AuditStoreError, match="database digest mismatch"):
+        AuditStore.verify_backup(backup_dir)
+
+
+def test_backup_refuses_overwrite_and_restore_refuses_existing_database(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    backup_dir = tmp_path / "backup"
+    store.create_backup(backup_dir)
+    with pytest.raises(AuditStoreError, match="already exists"):
+        store.create_backup(backup_dir)
+
+    existing = tmp_path / "existing.sqlite3"
+    existing.write_bytes(b"keep")
+    with pytest.raises(AuditStoreError, match="already exists"):
+        AuditStore.restore_backup(backup_dir, existing)
+    assert existing.read_bytes() == b"keep"
+
+
+def test_unsigned_backup_is_explicitly_reported_as_unauthenticated(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    backup_dir = tmp_path / "unsigned"
+    store.create_backup(backup_dir)
+    report = AuditStore.verify_backup(backup_dir)
+    assert report["valid"] is True
+    assert report["authenticated"] is False
+
+
+def test_backup_cli_commands_create_verify_and_restore(tmp_path, capsys):
+    from sirm_core.cli import main
+
+    database = tmp_path / "audit.sqlite3"
+    store = AuditStore(database)
+    _append(store, 1)
+    key_file = tmp_path / "audit.key"
+    key_file.write_bytes(b"z" * 32)
+    key_file.chmod(0o600)
+    backup_dir = tmp_path / "backup"
+    restored_db = tmp_path / "restored.sqlite3"
+
+    assert main([
+        "audit", "backup", "--db", str(database),
+        "--output-dir", str(backup_dir), "--key-file", str(key_file),
+    ]) == 0
+    assert json.loads(capsys.readouterr().out)["authenticated"] is True
+
+    assert main([
+        "audit", "verify-backup", "--backup-dir", str(backup_dir),
+        "--key-file", str(key_file),
+    ]) == 0
+    assert json.loads(capsys.readouterr().out)["valid"] is True
+
+    assert main([
+        "audit", "restore", "--backup-dir", str(backup_dir),
+        "--to", str(restored_db), "--key-file", str(key_file),
+    ]) == 0
+    assert json.loads(capsys.readouterr().out)["restored"] is True
+    assert AuditStore(restored_db).verify()["valid"] is True

@@ -38,7 +38,8 @@ A milestone is complete only after its implementation and acceptance tests pass 
 - [x] Full audit-chain verification before the service opens its HTTP listener; corrupted history blocks startup.
 - [x] Diagnostic verify/export mode that can inspect a damaged ledger without bypassing export validation.
 - [x] Configurable total database ceiling, fixed per-entry ceiling, and non-sensitive storage telemetry in health.
-- [ ] Automated retention, archive rotation, external authenticated checkpoints, and encrypted backup automation.
+- [x] Consistent SQLite backup, integrity/hash-chain verification, no-overwrite restore, and optional HMAC-authenticated manifest.
+- [ ] Encrypted backup automation, remote transfer, archive rotation, independent signed checkpoints, and disaster-recovery exercises.
 
 Acceptance: the ledger is checked before service startup and before export; audit failure does not release the corresponding computation result; configured capacity limits never silently discard records; request payloads are absent unless explicitly enabled.
 
@@ -69,7 +70,8 @@ Acceptance: no superiority claims without matched, reproducible comparisons. Fai
 - [ ] Threat model for prompt injection, malicious tool calls, proof objects, resource exhaustion, replay, and data leakage.
 - [ ] Native remote listener authentication, authorization, tenant isolation, quotas, and ingress controls.
 - [x] Local audit database file permissions, payload minimization, startup integrity verification, capacity limits, and fail-closed persistence.
-- [ ] Automated retention, encrypted backups, externally authenticated checkpoints, and disaster-recovery tests.
+- [x] Manual verified backup/restore tooling, owner-only output, and optional HMAC-authenticated manifest.
+- [ ] Automated encrypted backups, external transfer, archive retention/rotation, independent signed checkpoints, and disaster-recovery tests.
 - [ ] SBOM, dependency scanning, vulnerability scanning, and reproducible builds.
 - [ ] Load, soak, fault-injection, and recovery testing.
 - [ ] Documented logging, privacy, and retention policy for each deployed environment.
@@ -94,4 +96,4 @@ The package listener remains loopback-only. An external remote gateway, when use
 
 ## Current boundary
 
-The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The 18-case benchmark corpus measures correctness, proof-evidence classification, false acceptance including result/evidence leakage on refused tasks, safe refusal, reproducibility, verified fixture provenance, request-digest matching, and in-process latency. Its versioned cases include a deliberately false premise that must remain conditional. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.
+The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, a persistent local audit ledger with verified backup/restore tooling, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The 18-case benchmark corpus measures correctness, proof-evidence classification, false acceptance including result/evidence leakage on refused tasks, safe refusal, reproducibility, verified fixture provenance, request-digest matching, and in-process latency. Its versioned cases include a deliberately false premise that must remain conditional. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.

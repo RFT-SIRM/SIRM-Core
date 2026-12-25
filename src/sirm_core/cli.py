@@ -166,6 +166,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     audit_export_parser.add_argument("--db", type=Path, required=True)
     audit_export_parser.add_argument("--output", type=Path, required=True)
+    audit_backup_parser = audit_subparsers.add_parser(
+        "backup", help="create a verified SQLite backup in a new directory"
+    )
+    audit_backup_parser.add_argument("--db", type=Path, required=True)
+    audit_backup_parser.add_argument("--output-dir", type=Path, required=True)
+    audit_backup_parser.add_argument("--key-file", type=Path, default=None)
+    audit_verify_backup_parser = audit_subparsers.add_parser(
+        "verify-backup", help="verify a backup manifest, database, and hash chain"
+    )
+    audit_verify_backup_parser.add_argument("--backup-dir", type=Path, required=True)
+    audit_verify_backup_parser.add_argument("--key-file", type=Path, default=None)
+    audit_restore_parser = audit_subparsers.add_parser(
+        "restore", help="restore a verified backup to a new database path"
+    )
+    audit_restore_parser.add_argument("--backup-dir", type=Path, required=True)
+    audit_restore_parser.add_argument("--to", type=Path, required=True)
+    audit_restore_parser.add_argument("--key-file", type=Path, default=None)
 
     benchmark_parser = subparsers.add_parser(
         "benchmark", help="run the versioned exactness and adversarial benchmark corpus"
@@ -233,7 +250,25 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "audit":
             # Verification/export must open even a damaged ledger so that the
             # CLI can report the integrity failure instead of masking it.
+            if args.audit_action == "verify-backup":
+                report = AuditStore.verify_backup(
+                    args.backup_dir, key_file=args.key_file
+                )
+                print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+                return 0
+            if args.audit_action == "restore":
+                report = AuditStore.restore_backup(
+                    args.backup_dir, args.to, key_file=args.key_file
+                )
+                print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+                return 0
             store = AuditStore(args.db, create=False, verify_on_open=False)
+            if args.audit_action == "backup":
+                report = store.create_backup(
+                    args.output_dir, key_file=args.key_file
+                )
+                print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+                return 0
             if args.audit_action == "verify":
                 report = store.verify()
                 print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))

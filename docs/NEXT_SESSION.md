@@ -51,7 +51,8 @@ Read this file before making repository changes.
 - At startup, the service verifies SQLite consistency, sequence continuity, record digests, entry hashes, and the full existing chain before binding the HTTP listener. Invalid history blocks service startup.
 - Health reports `verified_at_startup` and the checked-entry count. Startup verification is O(n) and is not a continuous file-integrity monitor while the process is running.
 - Diagnostic `audit verify` can open a damaged ledger and show the detailed failure. `audit export` refuses to export an invalid chain and never overwrites an existing output file.
-- **Not implemented:** automated retention/rotation, encrypted backups, remote or externally authenticated checkpoints, signature/key management, and disaster-recovery tests. SQLite is not encrypted at rest by this package; use appropriately encrypted persistent storage and separately controlled backups in deployment.
+- Verified SQLite backup/restore is available through `sirm-core audit backup`, `verify-backup`, and `restore`. The manifest records a database digest, chain head, and entry count; optional HMAC-SHA256 authenticates the manifest with a separately held private key. HMAC is not a public-key signature, timestamp, or encryption.
+- **Not implemented:** automated retention/rotation, encrypted backup automation, remote transfer, external signing, key rotation/KMS integration, and disaster-recovery exercises. SQLite is not encrypted at rest by this package; use appropriately encrypted persistent storage and separately controlled backups in deployment.
 - The SHA-256 chain is tamper-evident, not cryptographically immutable. It is not a digital signature, identity assertion, or independent timestamp.
 
 ## Remote-access and deployment boundary
@@ -92,7 +93,7 @@ Read this file before making repository changes.
 
 1. Verify the actual remote deployment ingress and identity/security controls, without changing it blindly. Confirm TLS, authentication, authorization, tenant boundaries, rate limits, request/body limits, persistent volume, backups, and secret handling; exercise the real external path end-to-end.
 2. Design safe audit retention and rotation. Preserve chain continuity across archived segments; never implement simple truncation or deletion that silently breaks the evidence history.
-3. Add backup/restore and disaster-recovery tests. Consider externally authenticated checkpoints only with a well-defined key custody and verification design; do not call an unkeyed hash a signature.
+3. Complete disaster-recovery exercises, automated encrypted backup scheduling, remote transfer, external checkpoint signing, key rotation, and restore testing on the actual deployment volumes.
 4. Expand the benchmark with independent research fixtures, more parser/verifier differential cases, misleading premises, and matched model-only/model-plus-SIRM-Core comparisons. Keep provider tokens, cost, and end-to-end gateway latency marked unmeasured until instrumented.
 5. Add provider adapters and controlled tool execution only after strict schemas, allowlists, timeout/cancellation, budget, replay, and secret-management requirements are tested.
 6. Resolve licensing and release governance before production or third-party distribution.

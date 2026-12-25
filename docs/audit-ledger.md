@@ -64,3 +64,48 @@ The health response reports allocated database size and its configured ceiling. 
 ## Evidence boundaries
 
 An audit record proves only that the service recorded the stated request digest, response, engine metadata, and trace in a particular ledger chain. It does not prove the truth of user-supplied premises, a theorem beyond the stated verifier calculus, or the correctness of the Python runtime. Exact computation, kernel checking, unsupported outcomes, and rejection remain distinct statuses.
+
+
+## Verified backup and restore
+
+Create a SQLite-consistent snapshot in a new, owner-only directory:
+
+```bash
+sirm-core audit backup \
+  --db ~/.local/state/sirm-core/audit.sqlite3 \
+  --output-dir /secure/backups/sirm-audit-2026-12-25
+```
+
+The command uses SQLite's online backup API, then verifies the copied database's SQLite integrity and complete audit chain before writing the manifest. It refuses to overwrite an existing backup directory. The manifest records the database digest, schema version, entry count, and chain head. By default, the manifest is explicitly unauthenticated.
+
+For an authenticated manifest, create and retain a key file separately from the backup storage. The key must be at least 32 bytes and have owner-only permissions:
+
+```bash
+openssl rand -out /secure/keys/sirm-audit-backup.key 32
+chmod 600 /secure/keys/sirm-audit-backup.key
+sirm-core audit backup \
+  --db ~/.local/state/sirm-core/audit.sqlite3 \
+  --output-dir /secure/backups/sirm-audit-2026-12-25 \
+  --key-file /secure/keys/sirm-audit-backup.key
+```
+
+The HMAC-SHA256 manifest tag authenticates the backup manifest for holders of the separate key. It is a shared-key message authentication code, not a public-key signature, external timestamp, or encryption. Never store the key beside the backup. The SQLite contents remain unencrypted; use encrypted storage or the deployment's approved key-management system.
+
+Verify a backup before any restore:
+
+```bash
+sirm-core audit verify-backup \
+  --backup-dir /secure/backups/sirm-audit-2026-12-25 \
+  --key-file /secure/keys/sirm-audit-backup.key
+```
+
+Restore only to a new database path; existing files are never overwritten:
+
+```bash
+sirm-core audit restore \
+  --backup-dir /secure/backups/sirm-audit-2026-12-25 \
+  --to /secure/state/audit-restored.sqlite3 \
+  --key-file /secure/keys/sirm-audit-backup.key
+```
+
+The restore command verifies the manifest and database, restores through SQLite's backup API, then verifies the restored chain before reporting success. These commands do not implement automated scheduling, encryption, remote transfer, archive rotation, deletion, or disaster-recovery orchestration.
