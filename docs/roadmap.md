@@ -40,7 +40,7 @@ A milestone is complete only after its implementation and acceptance tests pass 
 - [x] Configurable total database ceiling, fixed per-entry ceiling, and non-sensitive storage telemetry in health.
 - [ ] Automated retention, archive rotation, external authenticated checkpoints, and encrypted backup automation.
 
-Acceptance: the ledger is checked before service startup and before export; audit failure does not release the corresponding computation result; configured capacity limits never silently discard records; request payloads are absent unless explicitly enabled.
+Acceptance: the ledger is checked before service startup, export, and backup; backup snapshots are independently verified before restoration; audit failure does not release the corresponding computation result; configured capacity limits never silently discard records; request payloads are absent unless explicitly enabled.
 
 ## M4 — model-provider adapters and controlled tool loop
 - [x] Provider-neutral request/response/tool-call contract.
@@ -69,7 +69,9 @@ Acceptance: no superiority claims without matched, reproducible comparisons. Fai
 - [ ] Threat model for prompt injection, malicious tool calls, proof objects, resource exhaustion, replay, and data leakage.
 - [ ] Native remote listener authentication, authorization, tenant isolation, quotas, and ingress controls.
 - [x] Local audit database file permissions, payload minimization, startup integrity verification, capacity limits, and fail-closed persistence.
-- [ ] Automated retention, encrypted backups, externally authenticated checkpoints, and disaster-recovery tests.
+- [x] On-demand SQLite online backups with sidecar SHA-256 manifests and full-chain verification before restore.
+- [x] Restore-path tests verify that a restored database continues the previous sequence and hash chain.
+- [ ] Scheduled backup retention/rotation, encrypted backup automation, externally authenticated checkpoints, and operational disaster-recovery drills.
 - [ ] SBOM, dependency scanning, vulnerability scanning, and reproducible builds.
 - [ ] Load, soak, fault-injection, and recovery testing.
 - [ ] Documented logging, privacy, and retention policy for each deployed environment.
