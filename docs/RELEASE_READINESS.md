@@ -15,7 +15,8 @@ The candidate may be published as a GitHub pre-release only when all items below
 - [ ] Python 3.11, 3.12, 3.13, 3.14, and 3.15 compile and full test suite pass.
 - [ ] The deterministic CLI demonstration passes on the full matrix.
 - [ ] The 18-case adversarial benchmark passes on the full matrix; false acceptance remains zero.
-- [ ] Dependency audit completes with no unresolved high/critical advisory affecting the shipped environment.
+- [ ] Dependency audit completes with no unresolved vulnerability reported by pip-audit for the shipped environment.
+- [ ] CodeQL analysis completes successfully and uploads its results.
 - [ ] Source distribution and wheel build successfully.
 - [ ] `twine check` accepts both package artifacts.
 - [ ] The built wheel installs in a clean virtual environment outside the repository checkout.
