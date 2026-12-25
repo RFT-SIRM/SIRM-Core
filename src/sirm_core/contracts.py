@@ -18,7 +18,7 @@ MAX_MATRIX_DIMENSION = 32
 MAX_MATRIX_CELLS = 256
 MAX_TASK_BYTES = 2 * 1024 * 1024
 
-_INTEGER_TEXT = re.compile(r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)\\Z")
+_INTEGER_TEXT = re.compile(r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)\Z")
 
 
 class ContractError(ValueError):
