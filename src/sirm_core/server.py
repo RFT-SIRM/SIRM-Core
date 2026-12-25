@@ -174,13 +174,11 @@ def create_handler(runtime: SIRMRuntime):
     return SIRMRequestHandler
 
 
-def serve(
-    host: str = "127.0.0.1", port: int = 8765, allow_remote: bool = False
-) -> None:
-    if host not in {"127.0.0.1", "::1", "localhost"} and not allow_remote:
+def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
+    if host not in {"127.0.0.1", "::1", "localhost"}:
         raise ValueError(
-            "remote binding is disabled by default; pass --allow-remote only "
-            "after configuring authentication and network controls"
+            "remote binding is not implemented in v0.1; the service has no "
+            "authentication or tenant isolation and must remain on loopback"
         )
     runtime = SIRMRuntime()
     server = ThreadingHTTPServer((host, port), create_handler(runtime))
