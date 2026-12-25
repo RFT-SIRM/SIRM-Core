@@ -25,16 +25,17 @@ def _digest(value):
 
 def _append(store, number, *, payload=None):
     request = {"task": number}
+    recorded_payload = request if payload is None else payload
     return store.append(
         run_id=f"run-{number}",
         operation="test",
         outcome="EXACT_COMPUTATION",
-        request_sha256=_digest(request),
+        request_sha256=_digest(recorded_payload),
         response={"value": number},
         trace=[{"sequence": 1, "stage": "test", "status": "PASS"}],
         engine={"name": "test-engine", "version": "1"},
         evidence_label="EXACT_COMPUTATION",
-        request_payload=request if payload is None else payload,
+        request_payload=recorded_payload,
     )
 
 
