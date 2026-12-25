@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="docs/verification-policy.md"><img src="docs/badges/evidence-control.svg" width="151" height="31" alt="Explicit exact, checked, conditional, and rejected evidence labels"></a>&nbsp;&nbsp;
-  <a href="src/sirm_core/runtime.py"><img src="docs/badges/execution-trace.svg" width="151" height="31" alt="Ordered execution events and trace records"></a>&nbsp;&nbsp;
+  <a href="docs/audit-ledger.md"><img src="docs/badges/execution-trace.svg" width="151" height="31" alt="Persistent hash-chained audit ledger and integrity verification"></a>&nbsp;&nbsp;
   <a href="src/sirm_core/server.py"><img src="docs/badges/local-api.svg" width="151" height="31" alt="Loopback HTTP API and local browser dashboard"></a>&nbsp;&nbsp;
   <a href=".github/workflows/ci.yml"><img src="docs/badges/python-ci.svg" width="151" height="31" alt="Continuous integration on Python 3.11 and 3.13"></a>&nbsp;&nbsp;
   <a href="LICENSE"><img src="docs/badges/license-busl.svg" width="151" height="31" alt="Business Source License 1.1, source-available and not open source"></a>
@@ -68,9 +68,11 @@ flowchart TD
     I --> V
     V --> E
     E --> O[Evidence-labelled response]
+    R --> L[Append-only SQLite audit ledger]
+    L --> H[SHA-256 hash chain]
 ```
 
-The model-provider connection is planned, not implemented in the current build. The current service accepts structured tasks directly and demonstrates the deterministic execution and evidence layers independently of a provider.
+The model-provider connection is planned, not implemented in the current build. The current service accepts structured tasks directly and demonstrates the deterministic execution, evidence, and persistent audit layers independently of a provider.
 
 ### Separation of responsibilities
 
@@ -81,6 +83,7 @@ The model-provider connection is planned, not implemented in the current build. 
 | ARITHION | Execute supported typed exact computations | Exact for its implemented finite semantics; does not prove arbitrary model claims |
 | Primary proof kernel | Check supported proof-object v2 derivations | Checks only the proof calculus and supplied assumptions |
 | Independent verifier | Independently check the same proof-object bytes | Agreement is required; assumptions are not proved |
+| Audit ledger | Persist outcomes, digests, engine metadata, and traces in a hash-linked sequence | Tamper-evident local record; not a signature or external timestamp |
 | Response layer | Present results with evidence and limitations | Must not strengthen the evidence beyond what was established |
 
 ## What is implemented now
@@ -93,7 +96,10 @@ The initial SIRM-Core implementation is a working mathematical runtime, not a mo
 - **Strict protocol:** canonical rational strings, duplicate-key rejection, no JSON floating-point values, explicit object fields, and bounded expression and matrix sizes.
 - **Proof-object verification:** identical canonical bytes are checked by the primary ARITHION path and an independent Fraction-based verifier.
 - **Evidence classification:** unconditional and conditional proof checks receive different labels; assumptions are never silently discharged.
-- **Visible runtime:** local HTTP API, browser dashboard, CLI demonstration, and ordered per-run traces.
+- **Visible runtime:** HTTP API, browser dashboard, CLI demonstration, and ordered per-run traces.
+- **Persistent audit ledger:** each POST request reaching the dispatcher is recorded, including successful, unsupported, malformed, and rejected outcomes. The SQLite ledger is append-only through database triggers and has a SHA-256 hash chain with a verification and export CLI.
+- **Privacy default:** request bodies are not stored unless `--store-payloads` is explicitly enabled; request digests, responses, engine metadata, and traces are stored.
+- **Fail-closed audit writes:** when a configured ledger cannot be written, the API returns `503 AUDIT_PERSISTENCE_FAILED` and does not release the computed result.
 - **Capability registry:** `GET /v1/capabilities` serves a versioned inventory of implemented operations. Recognized but unavailable operations return `UNSUPPORTED` and are never executed.
 - **Reproducible checks:** CI on Python 3.11 and 3.13.
 
@@ -118,21 +124,30 @@ python -m pytest -q
 python -m sirm_core demo
 ```
 
-Start the local API and dashboard:
+Start the HTTP API, dashboard, and persistent audit ledger:
 
 ```bash
 python -m sirm_core serve
 ```
 
-Open `http://127.0.0.1:8765`. The service binds to loopback only. Remote deployment is disabled until authentication, authorization, tenant isolation, quotas, and operational security controls exist.
+Open `http://127.0.0.1:8765`. By default, the ledger is stored under `$XDG_STATE_HOME/sirm-core/audit.sqlite3` or `~/.local/state/sirm-core/audit.sqlite3`; `SIRM_AUDIT_DB` or `--audit-db` can select another path. Request payload capture is disabled by default.
+
+Verify or export the ledger:
+
+```bash
+python -m sirm_core audit verify --db ~/.local/state/sirm-core/audit.sqlite3
+python -m sirm_core audit export --db ~/.local/state/sirm-core/audit.sqlite3 --output ./sirm-audit.jsonl
+```
+
+The HTTP service binds to loopback. A separate deployment gateway may provide external access, but authentication, authorization, tenant isolation, TLS termination, quotas, and gateway security must be enforced at that boundary. The audit database itself is never exposed through an HTTP endpoint. See the [audit ledger policy](docs/audit-ledger.md).
 
 ### HTTP endpoints
 
-- `GET /v1/health` — service and engine status
+- `GET /v1/health` — service, engine, and audit-ledger status
 - `GET /v1/capabilities` — versioned inventory of implemented operations and resource limits
 - `POST /v1/compute`
 - `POST /v1/verify/proof-object-v2`
-- `GET /` — local dashboard
+- `GET /` — dashboard
 
 See the [protocol specification](docs/protocol-v1.md) for schemas, limits, and response semantics.
 
@@ -148,7 +163,7 @@ ARITHION remains a separate dependency under its own Apache-2.0 license. SIRM-Co
 
 1. exact mathematical execution and strict task contracts;
 2. proof-carrying evidence and independent verification;
-3. visible runtime, audit traces, and capability negotiation;
+3. visible runtime, persistent audit ledger, and capability negotiation;
 4. OpenAI, Anthropic, and local-model adapters;
 5. matched benchmarks and reproducible field testing;
 6. security hardening and production deployment controls;
@@ -171,13 +186,14 @@ See [Licensing](docs/LICENSING.md) and [Third-party notices](THIRD_PARTY_NOTICES
 ORCID: [0009-0007-8052-390X](https://orcid.org/0009-0007-8052-390X)  
 Research programme: [RFT-SIRM](https://github.com/RFT-SIRM)
 
-Machine-readable citation and archive metadata are provided in `CITATION.cff` and `.zenodo.json`. 
+Machine-readable citation and archive metadata are provided in `CITATION.cff` and `.zenodo.json`.
 
 ## Project documents
 
 - [Architecture and trust boundaries](docs/architecture.md)
 - [Task protocol v1](docs/protocol-v1.md)
 - [Verification and evidence policy](docs/verification-policy.md)
+- [Audit storage, integrity, and retention](docs/audit-ledger.md)
 - [Development roadmap](docs/roadmap.md)
 - [Commercial licensing](docs/LICENSING.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
