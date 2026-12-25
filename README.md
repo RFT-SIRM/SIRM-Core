@@ -6,6 +6,8 @@
 
 SIRM stands for **Synthetic Intelligence Reasoning Model**. Here, *synthetic* means the deliberate synthesis of complementary methods: probabilistic model reasoning, typed symbolic computation, exact mathematics, proof checking, independent verification, and auditable evidence records.
 
+SIRM-Core is part of the [RFT-SIRM research programme](https://github.com/RFT-SIRM): RFT denotes **Resonant Field Theory**, while SIRM denotes **Synthetic Intelligence Reasoning Model**.
+
 SIRM is not a claim that a new foundation model has been trained, nor that a language model can be made infallible. **SIRM-Core is the execution and control core of that architecture.** It is designed to work with different model providers without making any provider the authority on mathematical correctness.
 
 A model may propose an interpretation, plan, formula, or tool call. The runtime validates the structured request; deterministic engines perform supported operations; independent verifiers check supported proof artifacts; and the system reports exactly what was and was not established.
