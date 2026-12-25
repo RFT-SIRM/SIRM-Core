@@ -559,6 +559,13 @@ class AuditStore:
             )
             backup_report = backup_store.verify()
             backup_status = backup_store.status()
+            with backup_store._connect() as connection:
+                payloads_present = (
+                    connection.execute(
+                        "SELECT 1 FROM audit_entries WHERE request_json IS NOT NULL LIMIT 1"
+                    ).fetchone()
+                    is not None
+                )
             if not backup_report["valid"]:
                 raise AuditStoreError("copied audit database failed integrity verification")
             if (
@@ -579,7 +586,8 @@ class AuditStore:
                 "sqlite_user_version": SCHEMA_VERSION,
                 "max_bytes": self.max_bytes,
                 "max_entry_bytes": MAX_ENTRY_BYTES,
-                "request_payload_capture": self.store_payloads,
+                "payload_capture_enabled_at_backup": self.store_payloads,
+                "request_payloads_present": payloads_present,
             }
             _write_exclusive(
                 manifest_path,
@@ -657,6 +665,14 @@ class AuditStore:
             or any(char not in "0123456789abcdef" for char in expected_last_hash)
         ):
             raise AuditStoreError("backup manifest contains an invalid chain tip")
+        if manifest_data.get("sqlite_user_version") != SCHEMA_VERSION:
+            raise AuditStoreError("backup manifest contains an unsupported SQLite schema version")
+        if manifest_data.get("max_entry_bytes") != MAX_ENTRY_BYTES:
+            raise AuditStoreError("backup manifest contains an unsupported entry-size limit")
+        capture_enabled = manifest_data.get("payload_capture_enabled_at_backup")
+        payloads_present_expected = manifest_data.get("request_payloads_present")
+        if not isinstance(capture_enabled, bool) or not isinstance(payloads_present_expected, bool):
+            raise AuditStoreError("backup manifest contains invalid payload-capture metadata")
         configured_limit = manifest_data.get("max_bytes", DEFAULT_MAX_BYTES)
         if (
             isinstance(configured_limit, bool)
@@ -667,19 +683,28 @@ class AuditStore:
 
         store = cls(
             database,
-            store_payloads=bool(manifest_data.get("request_payload_capture", False)),
+            store_payloads=capture_enabled,
             create=False,
             max_bytes=configured_limit,
             verify_on_open=True,
         )
         report = store.verify()
         status = store.status()
+        with store._connect() as connection:
+            payloads_present = (
+                connection.execute(
+                    "SELECT 1 FROM audit_entries WHERE request_json IS NOT NULL LIMIT 1"
+                ).fetchone()
+                is not None
+            )
         if not report["valid"]:
             raise AuditStoreError("backup audit chain failed verification")
         if status["entry_count"] != expected_count:
             raise AuditStoreError("backup record count does not match its manifest")
         if report["last_entry_hash"] != expected_last_hash:
             raise AuditStoreError("backup chain tip does not match its manifest")
+        if payloads_present != payloads_present_expected:
+            raise AuditStoreError("backup payload-capture metadata does not match its contents")
         return {
             "valid": True,
             "database_sha256": actual_digest,
