@@ -287,7 +287,10 @@ class AuditStore:
                 connection.commit()
                 record["entry_hash"] = entry_hash
                 return record
-            except (sqlite3.Error, AuditStoreError) as exc:
+            except AuditStoreError:
+                connection.rollback()
+                raise
+            except sqlite3.Error as exc:
                 connection.rollback()
                 raise AuditStoreError("could not append audit record") from exc
             finally:
