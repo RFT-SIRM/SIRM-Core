@@ -27,6 +27,8 @@ from sirm_core.contracts import (
     exact_object,
     parse_rational,
     rational_payload,
+    MAX_MATRIX_DIMENSION,
+    MAX_MATRIX_CELLS,
 )
 
 ARITHION_VERSION = "0.2.1"
@@ -187,12 +189,12 @@ class ArithionAdapter:
     def _parse_matrix(self, rows: Any, field: str, where: str) -> Matrix:
         if not isinstance(rows, list) or not rows:
             raise ContractError(f"matrix {where} must contain at least one row")
-        if len(rows) > 32 or any(not isinstance(row, list) or not row for row in rows):
+        if len(rows) > MAX_MATRIX_DIMENSION or any(not isinstance(row, list) or not row for row in rows):
             raise ContractError("matrix dimensions must be between 1 and 32")
         width = len(rows[0])
-        if width > 32 or any(len(row) != width for row in rows):
+        if width > MAX_MATRIX_DIMENSION or any(len(row) != width for row in rows):
             raise ContractError("matrix rows must be non-empty and have equal length")
-        if len(rows) * width > 256:
+        if len(rows) * width > MAX_MATRIX_CELLS:
             raise ContractError("matrix contains more than 256 scalar entries")
 
         parsed = []
