@@ -28,6 +28,15 @@ jobs:
         run: make test
       - name: Run deterministic demonstration
         run: python -m sirm_core demo --json
+      - name: Run adversarial benchmark
+        run: make benchmark
+      - name: Archive benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report-python-311
+          path: benchmark-report.json
+          if-no-files-found: error
+          retention-days: 30
 
   python-313:
     name: Python 3.13
@@ -48,3 +57,12 @@ jobs:
         run: make test
       - name: Run deterministic demonstration
         run: python -m sirm_core demo --json
+      - name: Run adversarial benchmark
+        run: make benchmark
+      - name: Archive benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report-python-313
+          path: benchmark-report.json
+          if-no-files-found: error
+          retention-days: 30
