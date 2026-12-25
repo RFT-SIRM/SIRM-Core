@@ -23,6 +23,7 @@ from arithion.core.proof_kernel_v2 import (
 from arithion.core.proof_object_v2 import dumps_proof
 
 from sirm_core.audit import AuditStore
+from sirm_core.benchmark import BenchmarkError, run_benchmark, write_report
 from sirm_core.runtime import RuntimeRejected, SIRMRuntime
 from sirm_core.server import serve
 
@@ -166,6 +167,22 @@ def main(argv: list[str] | None = None) -> int:
     audit_export_parser.add_argument("--db", type=Path, required=True)
     audit_export_parser.add_argument("--output", type=Path, required=True)
 
+    benchmark_parser = subparsers.add_parser(
+        "benchmark", help="run the versioned exactness and adversarial benchmark corpus"
+    )
+    benchmark_parser.add_argument(
+        "--corpus",
+        type=Path,
+        default=Path("benchmarks/corpus-v1.json"),
+        help="versioned benchmark corpus JSON",
+    )
+    benchmark_parser.add_argument(
+        "--repeats", type=int, default=2, help="number of deterministic repetitions per case"
+    )
+    benchmark_parser.add_argument(
+        "--output", type=Path, default=None, help="write the JSON report to a new file"
+    )
+
     args = parser.parse_args(argv)
     try:
         if args.command == "demo":
@@ -202,6 +219,16 @@ def main(argv: list[str] | None = None) -> int:
             response = SIRMRuntime().verify_proof_object(proof_text)
             print(json.dumps(response, ensure_ascii=False, sort_keys=True, indent=2))
             return 0
+
+        if args.command == "benchmark":
+            report = run_benchmark(args.corpus, repeats=args.repeats)
+            rendered = json.dumps(
+                report, ensure_ascii=False, sort_keys=True, indent=2
+            )
+            print(rendered)
+            if args.output is not None:
+                write_report(report, args.output)
+            return 0 if report["status"] == "PASS" else 2
 
         if args.command == "audit":
             store = AuditStore(args.db, create=False)

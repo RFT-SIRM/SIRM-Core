@@ -1,4 +1,4 @@
-.PHONY: install test compile demo check
+.PHONY: install test compile demo benchmark check
 
 install:
 	python -m pip install --editable ".[test]"
@@ -12,4 +12,7 @@ compile:
 demo:
 	python -m sirm_core demo
 
-check: compile test demo
+benchmark:
+	python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2
+
+check: compile test demo benchmark

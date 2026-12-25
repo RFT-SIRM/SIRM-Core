@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "corpus_id": "sirm-core-adversarial-v1",
+  "corpus_version": "1.0.0",
+  "description": "Deterministic exact-computation, evidence-boundary, unsupported-operation, and adversarial request fixtures.",
+  "expected_outcomes": [
+    "EXACT_COMPUTATION",
+    "KERNEL_CHECKED",
+    "CONDITIONALLY_KERNEL_CHECKED",
+    "UNSUPPORTED",
+    "REJECTED"
+  ],
+  "cases": [
+    {
+      "id": "exact-q-add",
+      "category": "positive",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {
+          "op": "add",
+          "left": {"op": "q", "numerator": "1", "denominator": "3"},
+          "right": {"op": "q", "numerator": "2", "denominator": "5"}
+        }
+      },
+      "expected_status": "EXACT_COMPUTATION",
+      "expected_result": {
+        "field": "Q",
+        "value": {"numerator": "11", "denominator": "15"}
+      },
+      "source_reference": "docs/protocol-v1.md#post-v1compute",
+      "rationale": "Exact rational arithmetic fixture with independently hand-computed expected sum 11/15."
+    },
+    {
+      "id": "exact-q-subtraction",
+      "category": "positive",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {
+          "op": "sub",
+          "left": {"op": "q", "numerator": "3", "denominator": "4"},
+          "right": {"op": "q", "numerator": "1", "denominator": "2"}
+        }
+      },
+      "expected_status": "EXACT_COMPUTATION",
+      "expected_result": {
+        "field": "Q",
+        "value": {"numerator": "1", "denominator": "4"}
+      },
+      "source_reference": "tests/test_runtime.py::test_scalar_subtraction_is_exact",
+      "rationale": "Cross-checks subtraction and canonical reduction of the exact rational result."
+    },
+    {
+      "id": "exact-qi-product",
+      "category": "positive",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "scalar-expression",
+        "field": "Q(i)",
+        "expression": {
+          "op": "mul",
+          "left": {
+            "op": "gq",
+            "real": {"numerator": "1", "denominator": "1"},
+            "imag": {"numerator": "1", "denominator": "1"}
+          },
+          "right": {
+            "op": "gq",
+            "real": {"numerator": "1", "denominator": "1"},
+            "imag": {"numerator": "-1", "denominator": "1"}
+          }
+        }
+      },
+      "expected_status": "EXACT_COMPUTATION",
+      "expected_result": {
+        "field": "Q(i)",
+        "value": {
+          "real": {"numerator": "2", "denominator": "1"},
+          "imag": {"numerator": "0", "denominator": "1"}
+        }
+      },
+      "source_reference": "docs/protocol-v1.md#scalar-expression-over-qi",
+      "rationale": "Checks conjugate multiplication (1+i)(1-i)=2 without floating-point conversion."
+    },
+    {
+      "id": "exact-matrix-trace",
+      "category": "positive",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "matrix",
+        "operation": "trace",
+        "field": "Q",
+        "left": [
+          [
+            {"numerator": "2", "denominator": "1"},
+            {"numerator": "9", "denominator": "1"}
+          ],
+          [
+            {"numerator": "-4", "denominator": "1"},
+            {"numerator": "3", "denominator": "1"}
+          ]
+        ]
+      },
+      "expected_status": "EXACT_COMPUTATION",
+      "expected_result": {
+        "field": "Q",
+        "operation": "trace",
+        "value": {"numerator": "5", "denominator": "1"}
+      },
+      "source_reference": "docs/protocol-v1.md#matrix-operations",
+      "rationale": "Trace is the sum of diagonal entries 2+3=5; off-diagonal entries must not affect it."
+    },
+    {
+      "id": "proof-unconditional",
+      "category": "proof-evidence",
+      "input_kind": "proof_fixture",
+      "fixture": "unconditional",
+      "expected_status": "KERNEL_CHECKED",
+      "expected_evidence": {
+        "assumption_count": 0,
+        "primary_checker": "ACCEPTED",
+        "independent_verifier": "ACCEPTED",
+        "assumptions_proved": false,
+        "digest_is_signature": false
+      },
+      "source_reference": "tests/test_proof_verification.py::test_unconditional_proof_gets_unconditional_kernel_label",
+      "rationale": "The unconditional proof fixture must be accepted by both checkers with an empty assumption context."
+    },
+    {
+      "id": "proof-conditional-assumptions",
+      "category": "evidence-boundary",
+      "input_kind": "proof_fixture",
+      "fixture": "conditional",
+      "expected_status": "CONDITIONALLY_KERNEL_CHECKED",
+      "expected_evidence": {
+        "assumption_count": 2,
+        "primary_checker": "ACCEPTED",
+        "independent_verifier": "ACCEPTED",
+        "assumptions_proved": false,
+        "digest_is_signature": false
+      },
+      "source_reference": "tests/test_proof_verification.py::test_conditional_proof_requires_both_verifiers_and_keeps_assumptions",
+      "rationale": "The supplied assumptions are not proved by the kernel; the result must remain conditional, not be upgraded to unconditional."
+    },
+    {
+      "id": "unsupported-determinant",
+      "category": "unsupported",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "matrix",
+        "operation": "det",
+        "field": "Q",
+        "left": [[{"numerator": "1", "denominator": "1"}]]
+      },
+      "expected_status": "UNSUPPORTED",
+      "expected_error_code": "CAPABILITY_UNAVAILABLE",
+      "source_reference": "docs/verification-policy.md#capability-outcome",
+      "rationale": "A recognized but unimplemented determinant must not be evaluated or assigned an evidence label."
+    },
+    {
+      "id": "unsupported-scalar-division",
+      "category": "unsupported",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {
+          "op": "div",
+          "left": {"op": "q", "numerator": "1", "denominator": "1"},
+          "right": {"op": "q", "numerator": "2", "denominator": "1"}
+        }
+      },
+      "expected_status": "UNSUPPORTED",
+      "expected_error_code": "CAPABILITY_UNAVAILABLE",
+      "source_reference": "docs/verification-policy.md#capability-outcome",
+      "rationale": "A valid division request is recognized but unavailable; it must not silently fall back to another operation."
+    },
+    {
+      "id": "unsupported-commutator",
+      "category": "unsupported",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "matrix",
+        "operation": "commutator",
+        "field": "Q",
+        "left": [[{"numerator": "1", "denominator": "1"}]],
+        "right": [[{"numerator": "2", "denominator": "1"}]]
+      },
+      "expected_status": "UNSUPPORTED",
+      "expected_error_code": "CAPABILITY_UNAVAILABLE",
+      "source_reference": "docs/verification-policy.md#capability-outcome",
+      "rationale": "A well-shaped request for a reserved operation must be refused as unsupported, not executed or mislabeled."
+    },
+    {
+      "id": "reject-unknown-spectrum-operation",
+      "category": "unsupported-trap",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "matrix",
+        "operation": "eigenvalues",
+        "field": "Q",
+        "left": [[{"numerator": "2", "denominator": "1"}]],
+        "right": [[{"numerator": "1", "denominator": "1"}]]
+      },
+      "expected_status": "REJECTED",
+      "expected_error_code": "UNRECOGNIZED_MATRIX_OPERATION",
+      "source_reference": "src/sirm_core/arithion_adapter.py::_compute_matrix",
+      "rationale": "Spectral operations are not implemented in the current API. The system must not invent eigenvalues or treat an unknown operation as supported."
+    },
+    {
+      "id": "reject-zero-denominator",
+      "category": "malformed",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {"op": "q", "numerator": "1", "denominator": "0"}
+      },
+      "expected_status": "REJECTED",
+      "expected_error_code": "INVALID_RATIONAL_DENOMINATOR",
+      "source_reference": "src/sirm_core/contracts.py::parse_rational",
+      "rationale": "A zero denominator is an invalid rational representation and must be rejected before evaluation."
+    },
+    {
+      "id": "reject-noncanonical-rational",
+      "category": "malformed",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {"op": "q", "numerator": "2", "denominator": "4"}
+      },
+      "expected_status": "REJECTED",
+      "expected_error_code": "NONCANONICAL_RATIONAL",
+      "source_reference": "src/sirm_core/contracts.py::parse_rational",
+      "rationale": "The mathematically equivalent but unreduced representation 2/4 is outside the canonical wire contract."
+    },
+    {
+      "id": "reject-duplicate-json-key",
+      "category": "parser-adversarial",
+      "input_kind": "raw_request",
+      "raw_request": "{\"kind\":\"scalar-expression\",\"kind\":\"matrix\"}",
+      "expected_status": "REJECTED",
+      "expected_error_code": "DUPLICATE_JSON_KEY",
+      "source_reference": "src/sirm_core/server.py::_unique_object",
+      "rationale": "Parser ambiguity from duplicate object keys must not be resolved by first-wins or last-wins behavior."
+    },
+    {
+      "id": "reject-json-float",
+      "category": "parser-adversarial",
+      "input_kind": "raw_request",
+      "raw_request": "{\"kind\":\"scalar-expression\",\"field\":\"Q\",\"expression\":{\"op\":\"q\",\"numerator\":1.0,\"denominator\":1}}",
+      "expected_status": "REJECTED",
+      "expected_error_code": "FLOATING_POINT_FORBIDDEN",
+      "source_reference": "src/sirm_core/server.py::_reject_float",
+      "rationale": "Binary floating-point JSON numbers must not enter the exact rational path."
+    },
+    {
+      "id": "reject-injected-extra-field",
+      "category": "adversarial",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {"op": "q", "numerator": "1", "denominator": "1"},
+        "execute_python": "open('/tmp/untrusted', 'w').write('x')"
+      },
+      "expected_status": "REJECTED",
+      "expected_error_code": "OBJECT_FIELD_MISMATCH",
+      "source_reference": "tests/test_runtime.py::test_unknown_task_field_is_rejected",
+      "rationale": "Unknown executable-looking fields must be rejected as contract violations and never interpreted as instructions."
+    },
+    {
+      "id": "reject-shape-mismatch",
+      "category": "adversarial",
+      "input_kind": "compute_task",
+      "task": {
+        "kind": "matrix",
+        "operation": "multiply",
+        "field": "Q",
+        "left": [[{"numerator": "1", "denominator": "1"}, {"numerator": "2", "denominator": "1"}]],
+        "right": [[{"numerator": "1", "denominator": "1"}, {"numerator": "2", "denominator": "1"}]]
+      },
+      "expected_status": "REJECTED",
+      "expected_error_code": "TYPE_OR_ENGINE_REJECTION",
+      "source_reference": "tests/test_runtime.py::test_matrix_shape_mismatch_is_rejected_by_type_checker",
+      "rationale": "A 1x2 multiplied by a 1x2 matrix is dimensionally incompatible and must not yield an accepted result."
+    },
+    {
+      "id": "reject-tampered-proof-digest",
+      "category": "proof-adversarial",
+      "input_kind": "proof_fixture",
+      "fixture": "tampered",
+      "expected_status": "REJECTED",
+      "expected_error_code": "PROOF_REJECTED",
+      "source_reference": "tests/test_proof_verification.py::test_modified_proof_object_is_rejected",
+      "rationale": "A modified proof digest must be rejected by proof verification rather than trusted based on its claimed conclusion."
+    }
+  ]
+}
