@@ -1,38 +1,91 @@
 # SIRM-Core
 
-**Evidence-gated reasoning runtime with an exact mathematical execution layer.**
+## SIRM — Synthetic Intelligence Reasoning Model
 
-SIRM-Core is a provider-independent runtime that accepts structured mathematical tasks, submits supported operations to a pinned ARITHION engine, and returns exact results together with an auditable execution trace. It also validates ARITHION proof-object v2 through the primary checker and an independent Fraction-based verifier.
+**A model-independent reasoning architecture with an exact mathematical execution and evidence-control core.**
 
-The project is being built as a commercial-grade system. Its first milestone is deliberately narrow: a correct, reproducible mathematical execution and evidence boundary before live model-provider integrations.
+SIRM stands for **Synthetic Intelligence Reasoning Model**. Here, *synthetic* means the deliberate synthesis of complementary methods: probabilistic model reasoning, typed symbolic computation, exact mathematics, proof checking, independent verification, and auditable evidence records.
 
-## Current implementation
+SIRM is not a claim that a new foundation model has been trained, nor that a language model can be made infallible. **SIRM-Core is the execution and control core of that architecture.** It is designed to work with different model providers without making any provider the authority on mathematical correctness.
 
-- Exact scalar expressions over \(\mathbb{Q}\) using ARITHION typed terms and its type checker/evaluator.
-- Exact finite matrix addition, multiplication, and trace over \(\mathbb{Q}\) and \(\mathbb{Q}(i)\).
-- Strict, bounded JSON contracts: canonical rational components, explicit fields, expression depth/node limits, matrix dimension limits, and request-size limits.
-- Proof-object v2 verification through both ARITHION's primary decoder/kernel and its separately implemented Fraction-based verifier.
-- Explicit evidence labels. A computed value is not called a proof; conditional proofs retain their assumptions.
-- Local HTTP API, browser dashboard, CLI demonstration, and per-run trace.
-- CI on Python 3.11 and 3.13.
+A model may propose an interpretation, plan, formula, or tool call. The runtime validates the structured request; deterministic engines perform supported operations; independent verifiers check supported proof artifacts; and the system reports exactly what was and was not established.
 
-## What this release does not claim
+## Why SIRM is built around ARITHION
 
-SIRM-Core v0.1 does not provide a general theorem prover, unrestricted natural-language reasoning, a verified Python runtime, or a universal correctness guarantee for model-generated answers. The current mathematical operations are a defined finite fragment. Proof-object v2 verifies rational equality derivations only; a non-empty assumption context remains conditional. A SHA-256 digest is an integrity check, not a signature or proof of truth.
+[ARITHION](https://github.com/RFT-SIRM/ARITHION) is the mathematical execution foundation of SIRM-Core. It provides a typed mathematical-computing environment with exact arithmetic and explicitly structured mathematical objects.
 
-Live OpenAI/Anthropic API adapters, remote multi-user service, authentication, billing, and commercial licensing terms are not part of the initial computational milestone. They are tracked in the roadmap rather than represented as implemented features.
+SIRM-Core does not recreate that engine. It connects to a pinned ARITHION release and uses its public interfaces as the deterministic mathematical layer.
 
-## Architecture
+The current bridge uses:
 
-1. **Task contract** — validates the operation, input fields, exact scalar encodings, and resource bounds.
-2. **ARITHION adapter** — builds typed ARITHION terms or exact matrix objects, performs type inference, and evaluates supported operations.
-3. **Evidence verifier** — decodes proof-object v2 with the primary checker, then independently verifies the same bytes.
-4. **Runtime** — records ordered execution events and attaches engine/version/proof metadata.
-5. **Interfaces** — local HTTP API, browser dashboard, and CLI. Provider adapters will implement a separate interface in a later milestone.
+- exact scalar arithmetic over Q and Q(i);
+- typed scalar expressions with type inference before evaluation;
+- finite exact matrix addition, multiplication, and trace;
+- canonical rational encodings and bounded task contracts;
+- ARITHION proof-object v2, checked by both the primary Q-equality kernel and an independent Fraction-based verifier.
 
-See [Architecture](docs/architecture.md), [Protocol v1](docs/protocol-v1.md), [Verification policy](docs/verification-policy.md), and [Roadmap](docs/roadmap.md).
+The language model is useful for interpretation and proposing a path. ARITHION supplies explicit executable mathematical semantics for the supported fragment. SIRM-Core binds those roles together without confusing a generated explanation with a checked mathematical result.
 
-## Quick start
+## System architecture
+
+`SIRM` describes the full reasoning architecture. `SIRM-Core` is its control plane and execution runtime.
+
+```mermaid
+flowchart TD
+    U[User problem] --> M[Model provider: future adapter]
+    M -. proposes structured task .-> C[Contract and policy validation]
+    U --> C
+    C --> R[SIRM-Core runtime]
+    R --> A[ARITHION typed adapter]
+    A --> T[Type checking]
+    T --> X[Exact execution]
+    X --> E[Result and execution trace]
+    P[Proof object v2] --> K[ARITHION primary checker]
+    P --> I[Independent Fraction verifier]
+    K --> V[Evidence cross-check]
+    I --> V
+    V --> E
+    E --> O[Evidence-labelled response]
+```
+
+The model-provider connection is planned, not implemented in the current build. The current service accepts structured tasks directly and demonstrates the deterministic execution and evidence layers independently of a provider.
+
+### Separation of responsibilities
+
+| Component | Responsibility | Authority boundary |
+|---|---|---|
+| Model provider | Interpret language and propose plans, formulas, or tool requests | Untrusted proposer; cannot execute tools or assign evidence labels |
+| SIRM-Core runtime | Validate requests, enforce resource bounds, route operations, record traces | Controls which operations may run and which status may be returned |
+| ARITHION | Execute supported typed exact computations | Exact for its implemented finite semantics; does not prove arbitrary model claims |
+| Primary proof kernel | Check supported proof-object v2 derivations | Checks only the proof calculus and supplied assumptions |
+| Independent verifier | Independently check the same proof-object bytes | Agreement is required; assumptions are not proved |
+| Response layer | Present results with evidence and limitations | Must not strengthen the evidence beyond what was established |
+
+## What is implemented now
+
+The initial SIRM-Core implementation is a working mathematical runtime, not a mock-up.
+
+- **Scalar expressions:** exact addition, subtraction, multiplication, and negation over Q and Q(i).
+- **Finite matrices:** exact addition, multiplication, and trace over both scalar domains.
+- **Typed execution:** ARITHION type inference before evaluation.
+- **Strict protocol:** canonical rational strings, duplicate-key rejection, no JSON floating-point values, explicit object fields, and bounded expression and matrix sizes.
+- **Proof-object verification:** identical canonical bytes are checked by the primary ARITHION path and an independent Fraction-based verifier.
+- **Evidence classification:** unconditional and conditional proof checks receive different labels; assumptions are never silently discharged.
+- **Visible runtime:** local HTTP API, browser dashboard, CLI demonstration, and ordered per-run traces.
+- **Reproducible checks:** CI on Python 3.11 and 3.13.
+
+## Evidence is classified, not advertised
+
+| Label | Meaning |
+|---|---|
+| `EXACT_COMPUTATION` | A supported finite operation was evaluated through the pinned ARITHION API using exact arithmetic. |
+| `KERNEL_CHECKED` | Both proof-object v2 paths accepted the same canonical bytes and the assumption context is empty. |
+| `CONDITIONALLY_KERNEL_CHECKED` | Both paths accepted the derivation, but it depends on a non-empty assumption context. |
+| `REJECTED` | The request, type, resource limit, proof object, or verifier-agreement check failed. |
+
+An exact computation is not automatically a theorem. A conditional derivation is not an unconditional proof. SHA-256 checks content integrity; it is not a digital signature or evidence that premises are true. The Python adapter and runtime are not claimed to be formally verified by Lean.
+
+## Run locally
 
 Python 3.11 or newer is required.
 
@@ -42,36 +95,66 @@ python -m pytest -q
 python -m sirm_core demo
 ```
 
-Start the local dashboard and API:
+Start the local API and dashboard:
 
 ```bash
 python -m sirm_core serve
 ```
 
-Open http://127.0.0.1:8765. The server binds to loopback by default.
+Open `http://127.0.0.1:8765`. The service binds to loopback only. Remote deployment is disabled until authentication, authorization, tenant isolation, quotas, and operational security controls exist.
 
-## API
+### HTTP endpoints
 
 - `GET /v1/health`
 - `POST /v1/compute`
 - `POST /v1/verify/proof-object-v2`
+- `GET /` — local dashboard
 
-The request and response schemas, examples, limits, and evidence semantics are specified in [Protocol v1](docs/protocol-v1.md). The dashboard shows each run's validation, type-checking, execution, and verification stages.
+See the [protocol specification](docs/protocol-v1.md) for schemas, limits, and response semantics.
 
-## ARITHION dependency
+## ARITHION dependency pin
 
-The runtime depends on the public ARITHION Python package at the immutable v0.2.1 release commit:
+The adapter is pinned to ARITHION v0.2.1 at commit:
 
 `57f6454d4caecd32f795beae703561c881d8bdf8`
 
-This pin is intentional. SIRM-Core does not copy or fork ARITHION's implementation. An engine upgrade requires a reviewed compatibility change and updated tests.
+ARITHION remains a separate dependency under its own Apache-2.0 license. SIRM-Core does not relicense ARITHION or copy its implementation.
 
-## Development discipline
+## Development roadmap
 
-- Read [NEXT_SESSION.md](docs/NEXT_SESSION.md) before continuing work in a new session.
-- Keep claims aligned with the verification policy and measured evidence.
-- Do not change the ARITHION pin without compatibility tests.
-- Do not add a provider integration until the local mathematical and evidence contracts are stable.
-- Keep benchmarks reproducible; never fabricate model-comparison or field-test results.
-- No repository license is declared yet. The commercial licensing decision is tracked as an explicit roadmap item and must be settled before external redistribution or production deployment.
+1. exact mathematical execution and strict task contracts;
+2. proof-carrying evidence and independent verification;
+3. visible runtime, audit traces, and capability negotiation;
+4. OpenAI, Anthropic, and local-model adapters;
+5. matched benchmarks and reproducible field testing;
+6. security hardening and production deployment controls;
+7. commercial licensing and release governance;
+8. multi-user product interface and integrations.
 
+See the [roadmap](docs/roadmap.md). Planned integrations and benchmarks are not represented as existing capabilities.
+
+## Licensing and commercial use
+
+SIRM-Core source and project documentation are distributed under **Business Source License 1.1 (BUSL-1.1)**.
+
+The source is publicly inspectable. Copying, modification, redistribution, and non-production use are permitted under the license. The Additional Use Grant is `None`; production use therefore requires a separate commercial license or other written grant from the licensor. BUSL-1.1 is **source-available, not an Open Source license**. On the Change Date, or the fourth anniversary of the first public distribution of a specific version, whichever comes first, the version converts to GPL-2.0-or-later.
+
+See [Licensing](docs/LICENSING.md) and [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Author and software citation
+
+**Evgeny Zaprudnov**  
+ORCID: [0009-0007-8052-390X](https://orcid.org/0009-0007-8052-390X)  
+Research programme: [RFT-SIRM](https://github.com/RFT-SIRM)
+
+Machine-readable citation and archive metadata are provided in `CITATION.cff` and `.zenodo.json`. No institutional affiliation is asserted; add one only when its official organizational details and identifier are confirmed.
+
+## Project documents
+
+- [Architecture and trust boundaries](docs/architecture.md)
+- [Task protocol v1](docs/protocol-v1.md)
+- [Verification and evidence policy](docs/verification-policy.md)
+- [Development roadmap](docs/roadmap.md)
+- [Commercial licensing](docs/LICENSING.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Next-session handoff](docs/NEXT_SESSION.md)

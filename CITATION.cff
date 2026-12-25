@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "SIRM-Core: Synthetic Intelligence Reasoning Model Core"
+type: software
+authors:
+  - family-names: Zaprudnov
+    given-names: Evgeny
+    orcid: "https://orcid.org/0009-0007-8052-390X"
+version: "0.1.0"
+license: "BUSL-1.1"
+repository-code: "https://github.com/RFT-SIRM/SIRM-Core"
+url: "https://github.com/RFT-SIRM/SIRM-Core"
+keywords:
+  - Synthetic Intelligence Reasoning Model
+  - Mathematical reasoning
+  - Exact computation
+  - Formal verification
+  - Proof-carrying computation
+  - Rational arithmetic
+  - ARITHION
+abstract: >
+  SIRM-Core is the execution and evidence-control core of the Synthetic
+  Intelligence Reasoning Model architecture. It combines probabilistic
+  model proposals with bounded typed computation, exact mathematical
+  execution through ARITHION, independent proof-artifact verification,
+  and auditable evidence classification. The current implementation
+  exposes exact scalar and finite matrix operations over Q and Q(i),
+  together with dual verification of ARITHION proof-object v2. It does
+  not claim to be a trained foundation model or a general theorem prover.

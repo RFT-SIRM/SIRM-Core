@@ -1,0 +1,24 @@
+{
+  "title": "SIRM-Core: Synthetic Intelligence Reasoning Model Core",
+  "upload_type": "software",
+  "description": "<p>SIRM-Core is the execution and evidence-control core of the Synthetic Intelligence Reasoning Model (SIRM) architecture. It is designed to synthesize probabilistic model proposals with bounded typed computation, exact mathematical execution through ARITHION, independent proof-artifact verification, and auditable evidence classification.</p><p>The current implementation provides exact scalar expressions and finite matrix operations over Q and Q(i), strict task contracts, a local HTTP API and dashboard, execution traces, and dual verification of ARITHION proof-object v2. Model-provider adapters and production hosting are planned and are not claimed as implemented in this version.</p><p>Mathematical evidence is reported with explicit boundaries: exact computation is not a universal theorem, and proof derivations with assumptions remain conditional.</p>",
+  "creators": [
+    {
+      "name": "Zaprudnov, Evgeny",
+      "orcid": "0009-0007-8052-390X"
+    }
+  ],
+  "version": "0.1.0",
+  "access_right": "open",
+  "license": "BUSL-1.1",
+  "language": "eng",
+  "keywords": [
+    "Synthetic Intelligence Reasoning Model",
+    "Mathematical reasoning",
+    "Exact computation",
+    "Formal verification",
+    "Proof-carrying computation",
+    "Rational arithmetic",
+    "ARITHION"
+  ]
+}

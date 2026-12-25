@@ -5,8 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sirm-core"
 version = "0.1.0"
-description = "Evidence-gated mathematical reasoning runtime built around ARITHION"
+description = "Synthetic Intelligence Reasoning Model core: evidence-gated orchestration and exact mathematical execution via ARITHION"
 readme = "README.md"
+license = "BUSL-1.1"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
   "arithion-core @ git+https://github.com/RFT-SIRM/ARITHION.git@57f6454d4caecd32f795beae703561c881d8bdf8",
