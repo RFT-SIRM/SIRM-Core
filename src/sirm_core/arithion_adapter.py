@@ -140,6 +140,43 @@ class ArithionAdapter:
             minus_one = rational(-1) if field == "Q" else gaussian(GaussianRational(-1))
             return Add(left, Mul(minus_one, right))
 
+        if operation == "div" and is_unavailable_scalar_operation(operation):
+            exact_object(node, {"op", "left", "right"}, "div node")
+            left = self._build_scalar_term(node["left"], field, budget, depth + 1)
+            right = self._build_scalar_term(node["right"], field, budget, depth + 1)
+            expected = RAT if field == "Q" else GAUSSIAN_RAT
+            if infer(left) != expected or infer(right) != expected:
+                raise ContractError(
+                    "division operands must belong to the requested scalar field",
+                    code="SCALAR_TYPE_MISMATCH",
+                    path="expression",
+                )
+            raise UnsupportedCapabilityError(
+                f"scalar operation {operation!r} is not implemented in this build",
+                f"scalar-expression:{operation}",
+            )
+
+        if operation == "pow_int" and is_unavailable_scalar_operation(operation):
+            exact_object(node, {"op", "base", "exponent"}, "pow_int node")
+            base = self._build_scalar_term(node["base"], field, budget, depth + 1)
+            exponent = parse_integer_text(node["exponent"], "expression.exponent")
+            if infer(base) != (RAT if field == "Q" else GAUSSIAN_RAT):
+                raise ContractError(
+                    "power base must belong to the requested scalar field",
+                    code="SCALAR_TYPE_MISMATCH",
+                    path="expression.base",
+                )
+            if abs(exponent) > 10000:
+                raise ContractError(
+                    "integer exponent exceeds the reserved operation limit",
+                    code="EXPONENT_LIMIT_EXCEEDED",
+                    path="expression.exponent",
+                )
+            raise UnsupportedCapabilityError(
+                "integer powers are not implemented in this build",
+                "scalar-expression:pow_int",
+            )
+
         if operation == "neg":
             exact_object(node, {"op", "value"}, "neg node")
             value = self._build_scalar_term(node["value"], field, budget, depth + 1)
@@ -158,7 +195,7 @@ class ArithionAdapter:
         operation = task["operation"]
         expected_fields = (
             {"kind", "operation", "field", "left"}
-            if operation == "trace"
+            if operation in {"trace", "det"}
             else {"kind", "operation", "field", "left", "right"}
         )
         exact_object(task, expected_fields, "matrix task")
@@ -170,17 +207,44 @@ class ArithionAdapter:
 
         if operation == "trace":
             term = Trace(left_term)
-        elif operation in {"add", "multiply"}:
+        elif operation == "det" and is_unavailable_matrix_operation(operation):
+            if left_value.shape[0] != left_value.shape[1]:
+                raise ContractError(
+                    "determinant requires a square matrix",
+                    code="MATRIX_SHAPE_MISMATCH",
+                    path="left",
+                )
+            raise UnsupportedCapabilityError(
+                "matrix determinant is not implemented in this build",
+                "matrix:det",
+            )
+        elif operation in {"add", "multiply", "commutator"}:
             right_value = self._parse_matrix(task["right"], field, "right")
+            if operation == "commutator" and (
+                left_value.shape != right_value.shape
+                or left_value.shape[0] != left_value.shape[1]
+            ):
+                raise ContractError(
+                    "commutator requires square matrices of identical shape",
+                    code="MATRIX_SHAPE_MISMATCH",
+                    path="right",
+                )
             right_term = matrix(
                 right_value, RAT if field == "Q" else GAUSSIAN_RAT
             )
+            if operation == "commutator" and is_unavailable_matrix_operation(operation):
+                raise UnsupportedCapabilityError(
+                    "matrix commutator is not implemented in this build",
+                    "matrix:commutator",
+                )
             term = Add(left_term, right_term) if operation == "add" else Mul(
                 left_term, right_term
             )
         else:
             raise ContractError(
-                "matrix operation must be 'add', 'multiply', or 'trace'"
+                "matrix operation must be 'add', 'multiply', or 'trace'",
+                code="UNRECOGNIZED_MATRIX_OPERATION",
+                path="operation",
             )
 
         inferred = infer(term)
