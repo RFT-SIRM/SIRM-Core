@@ -443,7 +443,7 @@ def serve(
 ) -> None:
     if host not in {"127.0.0.1", "::1", "localhost"}:
         raise ValueError(
-            "remote binding is not implemented in v0.1; the service has no "
+            "remote binding is disabled in this build; the service has no "
             "authentication or tenant isolation and must remain on loopback"
         )
     audit_path = Path(audit_db).expanduser() if audit_db is not None else default_audit_path()
