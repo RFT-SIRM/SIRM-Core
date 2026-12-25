@@ -1,0 +1,70 @@
+import json
+
+from sirm_core.runtime import SIRMRuntime
+from sirm_core.server import dispatch_get, dispatch_post
+
+
+def test_health_endpoint_reports_pinned_engine():
+    status, payload, content_type = dispatch_get("/v1/health", SIRMRuntime())
+    assert status == 200
+    assert content_type.startswith("application/json")
+    data = json.loads(payload)
+    assert data["status"] == "READY"
+    assert data["arithion"]["version"] == "0.2.1"
+
+
+def test_dashboard_is_served_from_package():
+    status, payload, content_type = dispatch_get("/", SIRMRuntime())
+    assert status == 200
+    assert content_type.startswith("text/html")
+    assert b"SIRM-Core" in payload
+    assert b"/v1/compute" in payload
+
+
+def test_compute_endpoint_returns_execution_trace():
+    body = {
+        "kind": "scalar-expression",
+        "field": "Q",
+        "expression": {"op": "q", "numerator": "7", "denominator": "9"},
+    }
+    status, payload, _ = dispatch_post(
+        "/v1/compute",
+        json.dumps(body).encode("utf-8"),
+        SIRMRuntime(),
+    )
+    data = json.loads(payload)
+    assert status == 200
+    assert data["status"] == "EXACT_COMPUTATION"
+    assert data["result"]["value"] == {
+        "numerator": "7",
+        "denominator": "9",
+    }
+    assert data["trace"]
+
+
+def test_duplicate_json_keys_are_rejected():
+    status, payload, _ = dispatch_post(
+        "/v1/compute",
+        b'{"kind":"scalar-expression","kind":"matrix"}',
+        SIRMRuntime(),
+    )
+    assert status == 400
+    assert json.loads(payload)["status"] == "REJECTED"
+
+
+def test_json_floats_are_rejected():
+    status, payload, _ = dispatch_post(
+        "/v1/compute",
+        b'{"kind":"scalar-expression","field":"Q","expression":{"op":"q","numerator":"1","denominator":"1"},"unused":1.25}',
+        SIRMRuntime(),
+    )
+    assert status == 400
+    assert "floating-point" in json.loads(payload)["error"]
+
+
+def test_unknown_endpoint_returns_404():
+    status, payload, _ = dispatch_post(
+        "/v1/unknown", b"{}", SIRMRuntime()
+    )
+    assert status == 404
+    assert json.loads(payload)["status"] == "NOT_FOUND"

@@ -1,0 +1,53 @@
+import json
+
+import pytest
+
+from arithion.core.proof_kernel_v2 import (
+    Assume,
+    Equality,
+    ProofContext,
+    QConst,
+    QVar,
+    Rational,
+    Trans,
+)
+from arithion.core.proof_object_v2 import dumps_proof
+
+from sirm_core.runtime import RuntimeRejected, SIRMRuntime
+
+
+def conditional_proof_object():
+    context = ProofContext(
+        variables=("x", "y"),
+        assumptions=(
+            Equality(QVar(0), QVar(1)),
+            Equality(QVar(1), QConst(Rational(3))),
+        ),
+    )
+    proof = Trans(Assume(0), Assume(1))
+    return dumps_proof(context, proof).decode("utf-8")
+
+
+def test_conditional_proof_requires_both_verifiers_and_keeps_assumptions():
+    response = SIRMRuntime().verify_proof_object(conditional_proof_object())
+    assert response["status"] == "CONDITIONALLY_KERNEL_CHECKED"
+    assert response["evidence"]["assumption_count"] == 2
+    assert response["evidence"]["primary_checker"] == "ACCEPTED"
+    assert response["evidence"]["independent_verifier"] == "ACCEPTED"
+    assert response["evidence"]["assumptions_proved"] is False
+    assert response["evidence"]["digest_is_signature"] is False
+
+
+def test_modified_proof_object_is_rejected():
+    document = json.loads(conditional_proof_object())
+    document["sha256"] = "0" * 64
+    tampered = json.dumps(
+        document, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    with pytest.raises(RuntimeRejected):
+        SIRMRuntime().verify_proof_object(tampered)
+
+
+def test_non_string_proof_object_is_rejected():
+    with pytest.raises(RuntimeRejected, match="canonical JSON string"):
+        SIRMRuntime().verify_proof_object({"not": "a string"})

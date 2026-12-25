@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIRM-Core Runtime</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; background: #0a1020; color: #edf3ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(circle at 15% 0%, #172b4c 0, #0a1020 42rem); min-height: 100vh; }
+    main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0 64px; }
+    header { margin-bottom: 26px; }
+    .eyebrow { color: #8fc6ff; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 8px 0; font-size: clamp(28px, 4vw, 42px); letter-spacing: -.035em; }
+    .sub { color: #9eacc4; max-width: 760px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 18px; align-items: start; }
+    .panel { border: 1px solid #263958; background: rgba(12, 23, 43, .88); border-radius: 16px; padding: 20px; box-shadow: 0 14px 38px rgba(0,0,0,.18); }
+    h2 { font-size: 17px; margin: 0 0 8px; }
+    p { color: #9eacc4; line-height: 1.55; }
+    textarea { width: 100%; min-height: 330px; resize: vertical; background: #080e1a; color: #d9e8ff; border: 1px solid #314866; border-radius: 10px; padding: 14px; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    button { border: 1px solid #4c9cf3; border-radius: 9px; background: linear-gradient(135deg, #2676cd, #1857a0); color: white; padding: 10px 15px; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #172944; border-color: #385372; color: #dcecff; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .muted { color: #8495ae; font-size: 12px; }
+    .status { display: inline-flex; border: 1px solid #286c68; background: #0c302f; color: #9cf0db; border-radius: 999px; font: 700 11px ui-monospace, monospace; padding: 6px 9px; margin: 8px 0 14px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #080e1a; border: 1px solid #273b57; border-radius: 10px; padding: 13px; color: #d8e8ff; min-height: 100px; font: 12px/1.6 ui-monospace, monospace; }
+    .events { display: grid; gap: 8px; }
+    .event { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; border: 1px solid #273b57; background: #0a1426; border-radius: 9px; padding: 10px; }
+    .number { color: #78baff; font: 700 12px ui-monospace, monospace; }
+    .event strong { font-size: 12px; display: block; margin-bottom: 3px; }
+    .event span { color: #91a3bd; font-size: 12px; line-height: 1.45; }
+    .wide { grid-column: 1 / -1; }
+    .health { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; color: #9eacc4; font-size: 12px; }
+    .dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #42d8a4; margin-right: 5px; }
+    @media (max-width: 850px) { .grid { grid-template-columns: 1fr; } .wide { grid-column: auto; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Evidence-gated mathematical runtime</div>
+    <h1>SIRM-Core</h1>
+    <div class="sub">Submit a bounded exact task to the pinned ARITHION engine. Inspect the typed execution trace, exact output, and proof-verification evidence. This local console does not contact a model provider.</div>
+    <div class="health" id="health"><span class="dot"></span> Checking engine…</div>
+  </header>
+  <div class="grid">
+    <section class="panel">
+      <h2>Mathematical task</h2>
+      <p>Use exact rational strings. Supported task kinds: scalar-expression over Q or Q(i), and finite matrix add, multiply, or trace.</p>
+      <textarea id="task" spellcheck="false">{
+  "kind": "scalar-expression",
+  "field": "Q",
+  "expression": {
+    "op": "add",
+    "left": {"op": "q", "numerator": "1", "denominator": "3"},
+    "right": {"op": "q", "numerator": "2", "denominator": "5"}
+  }
+}</textarea>
+      <div class="controls">
+        <button id="run">Run exact computation</button>
+        <button class="secondary" id="scalar">Scalar example</button>
+        <button class="secondary" id="matrix">Matrix example</button>
+        <button class="secondary" id="gaussian">Q(i) example</button>
+      </div>
+      <div class="muted" style="margin-top:12px">Resource bounds are enforced before the ARITHION evaluator is called.</div>
+    </section>
+    <section class="panel">
+      <h2>Execution result</h2>
+      <div id="status" class="status">WAITING</div>
+      <pre id="result">No execution yet.</pre>
+      <h2 style="margin-top:18px">Execution trace</h2>
+      <div id="events" class="events"><div class="muted">Run a task to view ordered events.</div></div>
+    </section>
+    <section class="panel wide">
+      <h2>Proof-object v2 verification</h2>
+      <p>Paste the canonical proof-object JSON as text. Both ARITHION verification paths must accept the same bytes. The assumption context is retained and classified.</p>
+      <textarea id="proof" style="min-height:130px" spellcheck="false" placeholder="Paste canonical proof-object v2 JSON string here…"></textarea>
+      <div class="controls"><button id="verify">Verify proof object</button></div>
+      <div id="proofStatus" class="status">WAITING</div>
+      <pre id="proofResult">No proof verification yet.</pre>
+    </section>
+  </div>
+</main>
+<script>
+const task = document.getElementById("task");
+const statusNode = document.getElementById("status");
+const resultNode = document.getElementById("result");
+const eventsNode = document.getElementById("events");
+const proofNode = document.getElementById("proof");
+const proofStatus = document.getElementById("proofStatus");
+const proofResult = document.getElementById("proofResult");
+const scalarExample = {
+  kind: "scalar-expression", field: "Q",
+  expression: {op:"add",left:{op:"q",numerator:"1",denominator:"3"},right:{op:"q",numerator:"2",denominator:"5"}}
+};
+const matrixExample = {
+  kind:"matrix",operation:"multiply",field:"Q",
+  left:[
+    [{numerator:"1",denominator:"1"},{numerator:"2",denominator:"1"}],
+    [{numerator:"3",denominator:"1"},{numerator:"4",denominator:"1"}]
+  ],
+  right:[
+    [{numerator:"2",denominator:"1"},{numerator:"0",denominator:"1"}],
+    [{numerator:"1",denominator:"1"},{numerator:"2",denominator:"1"}]
+  ]
+};
+const gaussianExample = {
+  kind:"matrix",operation:"trace",field:"Q(i)",
+  left:[
+    [
+      {real:{numerator:"1",denominator:"1"},imag:{numerator:"1",denominator:"1"}},
+      {real:{numerator:"0",denominator:"1"},imag:{numerator:"0",denominator:"1"}}
+    ],
+    [
+      {real:{numerator:"0",denominator:"1"},imag:{numerator:"0",denominator:"1"}},
+      {real:{numerator:"3",denominator:"1"},imag:{numerator:"-1",denominator:"1"}}
+    ]
+  ]
+};
+document.getElementById("scalar").onclick = () => task.value = JSON.stringify(scalarExample,null,2);
+document.getElementById("matrix").onclick = () => task.value = JSON.stringify(matrixExample,null,2);
+document.getElementById("gaussian").onclick = () => task.value = JSON.stringify(gaussianExample,null,2);
+function renderEvents(target, trace) {
+  target.textContent = "";
+  if (!trace || !trace.length) {
+    target.textContent = "No trace supplied.";
+    return;
+  }
+  trace.forEach(event => {
+    const row = document.createElement("div");
+    row.className = "event";
+    const num = document.createElement("div");
+    num.className = "number";
+    num.textContent = String(event.sequence).padStart(2,"0");
+    const content = document.createElement("div");
+    const strong = document.createElement("strong");
+    strong.textContent = event.stage + " · " + event.status;
+    const detail = document.createElement("span");
+    detail.textContent = event.detail;
+    content.append(strong,detail);
+    row.append(num,content);
+    target.append(row);
+  });
+}
+document.getElementById("run").onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  statusNode.textContent = "RUNNING";
+  resultNode.textContent = "Submitting task…";
+  eventsNode.textContent = "";
+  try {
+    const response = await fetch("/v1/compute",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:task.value
+    });
+    const data = await response.json();
+    statusNode.textContent = data.status || "ERROR";
+    resultNode.textContent = JSON.stringify(data.result || data.error || data,null,2);
+    renderEvents(eventsNode,data.trace);
+  } catch (error) {
+    statusNode.textContent = "TRANSPORT ERROR";
+    resultNode.textContent = String(error);
+  } finally {
+    button.disabled = false;
+  }
+};
+document.getElementById("verify").onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  proofStatus.textContent = "VERIFYING";
+  proofResult.textContent = "Submitting proof object…";
+  try {
+    const response = await fetch("/v1/verify/proof-object-v2",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({proof_object:proofNode.value})
+    });
+    const data = await response.json();
+    proofStatus.textContent = data.status || "REJECTED";
+    proofResult.textContent = JSON.stringify(data.evidence || data.error || data,null,2);
+  } catch (error) {
+    proofStatus.textContent = "TRANSPORT ERROR";
+    proofResult.textContent = String(error);
+  } finally {
+    button.disabled = false;
+  }
+};
+fetch("/v1/health").then(r=>r.json()).then(data=>{
+  const engine = data.arithion || {};
+  document.getElementById("health").textContent =
+    "READY · " + engine.name + " " + engine.version + " · pinned release " + engine.commit;
+}).catch(()=>{
+  document.getElementById("health").textContent = "Engine health endpoint unavailable.";
+});
+</script>
+</body>
+</html>

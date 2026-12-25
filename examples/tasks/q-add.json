@@ -1,0 +1,9 @@
+{
+  "kind": "scalar-expression",
+  "field": "Q",
+  "expression": {
+    "op": "add",
+    "left": {"op": "q", "numerator": "1", "denominator": "3"},
+    "right": {"op": "q", "numerator": "2", "denominator": "5"}
+  }
+}

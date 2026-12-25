@@ -1,0 +1,25 @@
+{
+  "kind": "matrix",
+  "operation": "multiply",
+  "field": "Q",
+  "left": [
+    [
+      {"numerator": "1", "denominator": "1"},
+      {"numerator": "2", "denominator": "1"}
+    ],
+    [
+      {"numerator": "3", "denominator": "1"},
+      {"numerator": "4", "denominator": "1"}
+    ]
+  ],
+  "right": [
+    [
+      {"numerator": "2", "denominator": "1"},
+      {"numerator": "0", "denominator": "1"}
+    ],
+    [
+      {"numerator": "1", "denominator": "1"},
+      {"numerator": "2", "denominator": "1"}
+    ]
+  ]
+}
