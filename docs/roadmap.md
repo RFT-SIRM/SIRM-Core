@@ -6,8 +6,9 @@ A milestone is complete only after its implementation and acceptance tests pass 
 - [x] Provider-independent project boundary and pinned ARITHION v0.2.1 dependency.
 - [x] Python packaging, CLI, HTTP service, and CI across Python 3.11–3.15.
 - [x] Current main baseline: commit `7935fe06a8c14396cef1034b16fe2f4cc2eda0ab`, CI run [51806134398](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51806134398), passed Python 3.11 and 3.13 with compilation, full tests, demo, benchmark, and artifacts.
-- [x] Release workflow validates tag/package version agreement and attaches sdist, wheel, and SHA-256 checksums.
-- [ ] Required status checks, PR-only main updates, force-push restrictions, and deletion protection. The current main branch was observed without branch protection; configure these in GitHub settings.
+- [x] Release workflow validates tag/package version agreement, audits release dependencies, and attaches sdist, wheel, and SHA-256 checksums.
+- [x] CI builds and validates wheel/sdist, installs the wheel in an isolated environment, runs a dependency audit, and performs CodeQL analysis.
+- [ ] Required status checks, PR-only main updates, force-push restrictions, and deletion protection. The current main branch was observed without branch protection; the GitHub protection endpoint was inaccessible to the current integration.
 
 ## M1 — exact mathematical execution
 - [x] Canonical exact rational encodings over Q and Q(i).
@@ -85,9 +86,10 @@ The package listener remains loopback-only. An external remote gateway, when use
 - [ ] Obtain legal review of copyright ownership, BUSL parameters, and the production-use boundary before accepting customers.
 - [ ] Establish pricing, licensing contact, support boundaries, version lifecycle, and security disclosure process.
 - [x] Stable release v0.1.0 published on 2026-12-25.
-- [x] Prepare the v0.2.0rc1 pre-release candidate with synchronized package/CFF/Zenodo metadata; stable v0.2.0 remains unpublished.
-- [ ] Complete the exact candidate CI/build/audit acceptance before creating GitHub pre-release v0.2.0-rc.1.
-- [ ] Promote to stable v0.2.0 only after RC feedback, deployment/licensing review, and a final green main commit.
+- [x] Prepare the v0.2.0rc1 pre-release candidate with synchronized package/CFF/Zenodo metadata.
+- [x] Add exact tag/package-version validation and automatic sdist/wheel/checksum assets for a published GitHub release.
+- [ ] Complete exact candidate CI, build, isolated-install, and dependency-audit acceptance before creating GitHub pre-release v0.2.0-rc.1.
+- [ ] Promote to stable v0.2.0 only after RC feedback, external deployment/licensing review, branch governance, and a final green main commit.
 - [ ] Archive the exact tagged release in Zenodo and verify the resulting DOI metadata.
 
 ## M8 — product interface and ecosystem
@@ -99,6 +101,8 @@ The package listener remains loopback-only. An external remote gateway, when use
 - [ ] Enterprise deployment and observability.
 
 ## Current boundary
+
+The v0.2.0rc1 candidate is prepared on branch `release/v0.2.0-rc.1`; it is not yet a published tag or release. The existing stable v0.1.0 tag/release remains unchanged. The candidate CI/build matrix and release automation must pass before the pre-release is published.
 
 The v0.2.0rc1 release candidate is prepared on a dedicated branch; it is not yet a published tag or release. The stable v0.1.0 tag/release remains unchanged. Release publication must wait for all five Python CI jobs, package build and isolated wheel smoke test, dependency audit, and pre-release metadata verification.
 
