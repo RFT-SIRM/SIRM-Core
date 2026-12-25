@@ -18,6 +18,8 @@ from typing import Any, Iterator
 
 GENESIS_HASH = "0" * 64
 SCHEMA_VERSION = 1
+DEFAULT_MAX_BYTES = 1024 * 1024 * 1024
+MAX_ENTRY_BYTES = 4 * 1024 * 1024
 
 
 class AuditStoreError(RuntimeError):
@@ -86,9 +88,19 @@ class AuditStore:
         *,
         store_payloads: bool = False,
         create: bool = True,
+        max_bytes: int | None = None,
     ) -> None:
         self.path = Path(path).expanduser()
         self.store_payloads = store_payloads
+        configured_limit = os.environ.get("SIRM_AUDIT_MAX_BYTES")
+        if max_bytes is None:
+            try:
+                max_bytes = int(configured_limit) if configured_limit else DEFAULT_MAX_BYTES
+            except ValueError as exc:
+                raise AuditStoreError("SIRM_AUDIT_MAX_BYTES must be a positive integer") from exc
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 65536:
+            raise AuditStoreError("audit max_bytes must be an integer of at least 65536")
+        self.max_bytes = max_bytes
         self._lock = RLock()
 
         if self.path.is_symlink():
@@ -205,11 +217,24 @@ class AuditStore:
             if self.store_payloads and request_payload is not None
             else None
         )
+        entry_bytes = sum(
+            len(value.encode("utf-8"))
+            for value in (response_json, engine_json, trace_json, request_json or "")
+        ) + len(run_id.encode("utf-8")) + len(operation.encode("utf-8")) + 2048
+        if entry_bytes > MAX_ENTRY_BYTES:
+            raise AuditStoreError(
+                f"audit entry exceeds the {MAX_ENTRY_BYTES}-byte per-entry limit"
+            )
 
         with self._lock:
             connection = self._connect()
             try:
                 connection.execute("BEGIN IMMEDIATE")
+                page_count = int(connection.execute("PRAGMA page_count").fetchone()[0])
+                page_size = int(connection.execute("PRAGMA page_size").fetchone()[0])
+                allocated_bytes = page_count * page_size
+                if allocated_bytes + entry_bytes + 2 * page_size > self.max_bytes:
+                    raise AuditStoreError("audit storage limit reached; no result was released")
                 previous = connection.execute(
                     "SELECT sequence, entry_hash FROM audit_entries "
                     "ORDER BY sequence DESC LIMIT 1"
@@ -259,10 +284,23 @@ class AuditStore:
                         entry_hash,
                     ),
                 )
+                committed_page_count = int(
+                    connection.execute("PRAGMA page_count").fetchone()[0]
+                )
+                committed_page_size = int(
+                    connection.execute("PRAGMA page_size").fetchone()[0]
+                )
+                if committed_page_count * committed_page_size > self.max_bytes:
+                    raise AuditStoreError(
+                        "audit storage limit reached; no result was released"
+                    )
                 connection.commit()
                 record["entry_hash"] = entry_hash
                 return record
-            except (sqlite3.Error, AuditStoreError) as exc:
+            except AuditStoreError:
+                connection.rollback()
+                raise
+            except sqlite3.Error as exc:
                 connection.rollback()
                 raise AuditStoreError("could not append audit record") from exc
             finally:
@@ -372,6 +410,9 @@ class AuditStore:
                     "SELECT COUNT(*) AS count FROM audit_entries"
                 ).fetchone()
                 count = int(row["count"])
+                page_count = int(connection.execute("PRAGMA page_count").fetchone()[0])
+                page_size = int(connection.execute("PRAGMA page_size").fetchone()[0])
+                storage_bytes = page_count * page_size
             except sqlite3.Error as exc:
                 raise AuditStoreError("could not read audit status") from exc
             finally:
@@ -382,6 +423,9 @@ class AuditStore:
             "integrity": "not_checked",
             "hash_chain": "sha256",
             "entry_count": count,
+            "storage_bytes": storage_bytes,
+            "max_bytes": self.max_bytes,
+            "max_entry_bytes": MAX_ENTRY_BYTES,
             "request_payload_capture": self.store_payloads,
             "retention": "operator_managed",
         }

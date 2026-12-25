@@ -222,3 +222,29 @@ def test_request_is_not_released_when_audit_write_fails():
     assert response["status"] == "REJECTED"
     assert response["error_detail"]["code"] == "AUDIT_PERSISTENCE_FAILED"
     assert "result was not released" in response["error"]
+
+
+
+def test_audit_storage_ceiling_rejects_before_committing_an_entry(tmp_path):
+    store = AuditStore(tmp_path / "limited.sqlite3", max_bytes=65536)
+    request = {"task": "large response"}
+    with pytest.raises(AuditStoreError, match="storage limit"):
+        store.append(
+            run_id="over-limit",
+            operation="test",
+            outcome="EXACT_COMPUTATION",
+            request_sha256=_digest(request),
+            response={"result": "x" * 70000},
+            trace=[],
+            engine={},
+        )
+    assert store.status()["entry_count"] == 0
+    assert store.verify()["valid"] is True
+
+
+def test_audit_storage_limit_is_configurable_from_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIRM_AUDIT_MAX_BYTES", "65536")
+    store = AuditStore(tmp_path / "configured.sqlite3")
+    assert store.status()["max_bytes"] == 65536
+    with pytest.raises(AuditStoreError, match="at least 65536"):
+        AuditStore(tmp_path / "invalid.sqlite3", max_bytes=1)
