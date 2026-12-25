@@ -68,3 +68,12 @@ def test_unknown_endpoint_returns_404():
     )
     assert status == 404
     assert json.loads(payload)["status"] == "NOT_FOUND"
+
+
+
+def test_server_refuses_remote_binding():
+    from sirm_core.server import serve
+    import pytest
+
+    with pytest.raises(ValueError, match="not implemented in v0.1"):
+        serve("0.0.0.0", 8765)
