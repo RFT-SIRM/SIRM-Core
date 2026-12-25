@@ -25,5 +25,9 @@ abstract: >
   execution through ARITHION, independent proof-artifact verification,
   and auditable evidence classification. The current implementation
   exposes exact scalar and finite matrix operations over Q and Q(i),
-  together with dual verification of ARITHION proof-object v2. It does
-  not claim to be a trained foundation model or a general theorem prover.
+  together with dual verification of ARITHION proof-object v2. It includes
+  a persistent hash-chained audit ledger, startup integrity verification,
+  verified backup and restore commands, and a deterministic adversarial
+  benchmark. It does not claim to be a trained foundation model or a general
+  theorem prover. Provider adapters and native remote authentication are
+  not implemented in this package.
