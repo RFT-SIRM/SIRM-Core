@@ -26,7 +26,13 @@ from arithion.core import (
 from arithion.domains.gaussian import GaussianRational
 from arithion.domains.matrix import Matrix
 
+from sirm_core.capabilities import (
+    is_unavailable_matrix_operation,
+    is_unavailable_scalar_operation,
+)
 from sirm_core.contracts import (
+    UnsupportedCapabilityError,
+    parse_integer_text,
     ContractError,
     NodeBudget,
     exact_object,
