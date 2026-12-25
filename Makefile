@@ -1,4 +1,4 @@
-.PHONY: install test compile demo benchmark check
+.PHONY: install test compile demo benchmark check build clean
 
 install:
 	python -m pip install --editable ".[test]"
@@ -15,4 +15,11 @@ demo:
 benchmark:
 	python -m sirm_core benchmark --corpus benchmarks/corpus-v1.json --repeats 2
 
-check: compile test demo benchmark
+build:
+	python -m build
+	python -m twine check dist/*
+
+clean:
+	rm -rf build dist *.egg-info
+
+check: compile test demo benchmark build
