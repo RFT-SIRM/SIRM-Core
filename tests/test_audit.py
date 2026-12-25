@@ -185,6 +185,50 @@ def test_http_success_and_rejections_are_persisted(tmp_path):
     assert store.verify()["valid"] is True
 
 
+def test_service_startup_refuses_a_tampered_ledger(tmp_path):
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    database_path = store.path
+    connection = sqlite3.connect(database_path)
+    try:
+        connection.execute("DROP TRIGGER audit_entries_no_update")
+        connection.execute(
+            "UPDATE audit_entries SET response_json = '{\\"value\\":999}' "
+            "WHERE sequence = 1"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    with pytest.raises(AuditStoreError, match="startup integrity verification"):
+        AuditStore(database_path)
+
+
+def test_audit_cli_can_report_a_tampered_ledger(tmp_path, capsys):
+    from sirm_core.cli import main
+
+    store = AuditStore(tmp_path / "audit.sqlite3")
+    _append(store, 1)
+    connection = sqlite3.connect(store.path)
+    try:
+        connection.execute("DROP TRIGGER audit_entries_no_update")
+        connection.execute(
+            "UPDATE audit_entries SET response_json = '{\\"value\\":999}' "
+            "WHERE sequence = 1"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    exit_code = main(["audit", "verify", "--db", str(store.path)])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert exit_code == 2
+    assert report["valid"] is False
+    assert "response_hash_mismatch_at:1" in report["errors"]
+
+
 def test_health_reports_audit_configuration_without_exposing_path(tmp_path):
     store = AuditStore(tmp_path / "private" / "audit.sqlite3")
     runtime = SIRMRuntime()
@@ -197,6 +241,8 @@ def test_health_reports_audit_configuration_without_exposing_path(tmp_path):
     assert data["audit"]["configured"] is True
     assert data["audit"]["backend"] == "sqlite"
     assert data["audit"]["entry_count"] == 0
+    assert data["audit"]["integrity"] == "verified_at_startup"
+    assert data["audit"]["verified_entries_at_startup"] == 0
     assert str(tmp_path) not in payload.decode("utf-8")
 
 
