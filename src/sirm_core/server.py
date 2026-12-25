@@ -45,7 +45,7 @@ def _json_loads(raw: bytes) -> Any:
         )
     except ProtocolError:
         raise
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise ProtocolError(f"invalid UTF-8 JSON request: {exc}") from exc
 
 
