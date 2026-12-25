@@ -4,11 +4,10 @@ A milestone is complete only after its implementation and acceptance tests pass 
 
 ## M0 — reproducible foundation
 - [x] Provider-independent project boundary and pinned ARITHION v0.2.1 dependency.
-- [x] Python packaging, CLI, HTTP service, and CI on Python 3.11/3.13.
-- [ ] Validate the expanded Python 3.11–3.15 CI matrix on the release candidate.
+- [x] Python packaging, CLI, HTTP service, and CI across Python 3.11–3.15; candidate matrix passed on PR #14.
 - [x] Current main baseline: commit `7935fe06a8c14396cef1034b16fe2f4cc2eda0ab`, CI run [51806134398](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51806134398), passed Python 3.11 and 3.13 with compilation, full tests, demo, benchmark, and artifacts.
-- [ ] Validate release workflow tag/package version agreement and attachment of sdist, wheel, and SHA-256 checksums on the first candidate publication.
-- [ ] Pass wheel/sdist build and metadata checks, isolated wheel installation, dependency audit, and CodeQL analysis on the candidate commit.
+- [x] Candidate sdist/wheel build, `twine check`, isolated wheel installation, dependency audit, and CodeQL analysis pass on PR #14.
+- [ ] Exercise the release-published workflow against the actual candidate tag and verify its release asset upload.
 - [ ] Required status checks, PR-only main updates, force-push restrictions, and deletion protection. The current main branch was observed without branch protection; the GitHub protection endpoint was inaccessible to the current integration.
 
 ## M1 — exact mathematical execution
@@ -64,7 +63,7 @@ Acceptance: provider adapters pass the same conformance suite; model-generated t
 - [x] Repeat every case as a reproducibility trial and compare semantic responses while excluding only run IDs, timing values, and event timestamps; report retry count separately.
 - [x] Verify that corpus source references resolve to the exact repository function/class or Markdown heading and record the corpus SHA-256, engine pin, environment, checked-out Git commit, GitHub event SHA, and per-case request hashes.
 - [x] Run the corpus in Python 3.11/3.13 CI and archive a machine-readable report for each runtime.
-- [ ] Validate the expanded Python 3.11–3.15 benchmark matrix on the v0.2.0rc1 candidate.
+- [x] Validate the 18-case adversarial corpus on Python 3.11–3.15 for v0.2.0rc1; each environment reports zero false acceptances and 100% classification/reproducibility/provenance/digest checks.
 - [ ] Matched model-only versus model-plus-SIRM-Core experiments using the same model, prompt, task, and budget.
 - [ ] External source citation precision/recall, provider token use, monetary cost, and full end-to-end latency after provider and deployment instrumentation exist.
 - [ ] Expand with independently reproducible research fixtures, ambiguous instructions, misleading premises, and differential verifier/parser cases.
@@ -76,8 +75,8 @@ Acceptance: no superiority claims without matched, reproducible comparisons. Fai
 - [ ] Native remote listener authentication, authorization, tenant isolation, quotas, and ingress controls.
 - [x] Local audit database file permissions, payload minimization, startup integrity verification, capacity limits, fail-closed persistence, and manual verified backups/restores.
 - [ ] Scheduled backup retention/rotation, encrypted backup automation, externally authenticated checkpoints, and operational disaster-recovery drills.
-- [x] CodeQL Python static-analysis workflow and pip-audit dependency scan are configured.
-- [ ] Confirm CodeQL findings and dependency-audit output are clean on the exact release candidate.
+- [x] CodeQL Python static-analysis workflow passes on the candidate push and pull-request heads.
+- [x] pip-audit reports no known vulnerabilities in the candidate's audited installed dependencies.
 - [ ] SBOM generation, reproducible-build verification, and signed provenance.
 - [ ] Load, soak, fault-injection, and recovery testing.
 - [ ] Documented logging, privacy, and retention policy for each deployed environment.
@@ -92,7 +91,8 @@ The package listener remains loopback-only. An external remote gateway, when use
 - [x] Stable release v0.1.0 published on 2026-12-25.
 - [x] Prepare the v0.2.0rc1 pre-release candidate with synchronized package/CFF/Zenodo metadata.
 - [x] Add exact tag/package-version validation and automatic sdist/wheel/checksum asset workflow for a published GitHub release.
-- [ ] Complete exact candidate CI, build, isolated-install, and dependency-audit acceptance before creating GitHub pre-release v0.2.0-rc.1.
+- [x] Complete candidate CI, build, isolated-install, dependency-audit, and CodeQL acceptance for the v0.2.0rc1 source candidate.
+- [ ] Publish GitHub pre-release v0.2.0-rc.1 after the candidate is merged to main and the release publishing session is available.
 - [ ] Promote to stable v0.2.0 only after RC feedback, external deployment/licensing review, branch governance, and a final green main commit.
 - [ ] Archive the exact tagged release in Zenodo and verify the resulting DOI metadata.
 
@@ -106,6 +106,6 @@ The package listener remains loopback-only. An external remote gateway, when use
 
 ## Current boundary
 
-The v0.2.0rc1 candidate is prepared on branch `release/v0.2.0-rc.1`; it is not yet a published tag or release. The existing stable v0.1.0 tag/release remains unchanged. Release publication must wait for all five Python CI jobs, package build, isolated wheel smoke test, dependency audit, CodeQL result, and version metadata verification.
+The v0.2.0rc1 candidate source is validated on branch `release/v0.2.0-rc.1` (PR #14, source SHA `174decedc09c59699d16e4f5a928d3f726b43fc6`). All five Python jobs, CodeQL, `pip-audit`, sdist/wheel build, `twine check`, isolated wheel installation, and package smoke tests passed. It is not yet a published tag or release. The existing stable v0.1.0 tag/release remains unchanged.
 
 The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The 18-case benchmark corpus measures correctness, proof-evidence classification, false acceptance including result/evidence leakage on refused tasks, safe refusal, reproducibility, verified fixture provenance, request-digest matching, and in-process latency. Its versioned cases include a deliberately false premise that must remain conditional. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.
