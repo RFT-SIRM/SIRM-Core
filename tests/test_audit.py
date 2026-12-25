@@ -404,3 +404,57 @@ def test_audit_backup_cli_creates_and_verifies_backup(tmp_path, capsys):
     assert backup_output["entry_count"] == 1
     assert verify_exit == 0
     assert verify_output["valid"] is True
+
+
+def test_verified_backup_refuses_a_corrupted_source_without_creating_files(tmp_path):
+    store = AuditStore(tmp_path / "active.sqlite3")
+    _append(store, 1)
+    connection = sqlite3.connect(store.path)
+    try:
+        connection.execute("DROP TRIGGER audit_entries_no_update")
+        connection.execute(
+            "UPDATE audit_entries SET response_json = ? WHERE sequence = 1",
+            ('{"value":999}',),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    output = tmp_path / "backup.sqlite3"
+    with pytest.raises(AuditStoreError, match="active audit chain is invalid"):
+        store.backup_verified(output)
+    assert not output.exists()
+    assert not Path(str(output) + ".manifest.json").exists()
+
+
+def test_backup_manifest_record_count_is_verified(tmp_path):
+    store = AuditStore(tmp_path / "active.sqlite3")
+    _append(store, 1)
+    backup_path = tmp_path / "backup.sqlite3"
+    store.backup_verified(backup_path)
+    manifest_path = Path(str(backup_path) + ".manifest.json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["entry_count"] = 99
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(AuditStoreError, match="record count"):
+        AuditStore.verify_backup(backup_path)
+
+
+def test_backup_manifest_records_existing_request_payloads(tmp_path):
+    store = AuditStore(tmp_path / "active.sqlite3", store_payloads=True)
+    _append(store, 1, payload={"private": "captured by explicit opt-in"})
+    backup_path = tmp_path / "backup.sqlite3"
+
+    store.backup_verified(backup_path)
+    manifest = json.loads(
+        Path(str(backup_path) + ".manifest.json").read_text(encoding="utf-8")
+    )
+    report = AuditStore.verify_backup(backup_path)
+
+    assert manifest["request_payloads_present"] is True
+    assert report["valid"] is True
+    restored = AuditStore(backup_path, create=False)
+    assert list(restored.iter_entries())[0]["request"] == {
+        "private": "captured by explicit opt-in"
+    }
