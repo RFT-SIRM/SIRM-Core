@@ -15,8 +15,10 @@ Read this file before making repository changes.
 
 - Repository: `RFT-SIRM/SIRM-Core`
 - Default branch: `main`
-- Current main HEAD: `53b32e2a645c025ab0f2db5fd7a968c664027162`
+- Release-candidate code checkpoint (PR #14 merge commit): `53b32e2a645c025ab0f2db5fd7a968c664027162`.
+- Main HEAD after the documentation-only release record (PR #15): `1fa71e8e2f738786c9695481a4fa015d5f200e0c`.
 - Merged work:
+  - PR [#15](https://github.com/RFT-SIRM/SIRM-Core/pull/15): recorded post-merge candidate CI, benchmark metrics, and verified package checksums.
   - PR [#1](https://github.com/RFT-SIRM/SIRM-Core/pull/1): capability registry and structured API errors.
   - PR [#2](https://github.com/RFT-SIRM/SIRM-Core/pull/2): documentation aligned with implemented capability behavior.
   - PR [#3](https://github.com/RFT-SIRM/SIRM-Core/pull/3): request-boundary and resource-limit regression hardening.
@@ -28,8 +30,9 @@ Read this file before making repository changes.
   - PR [#10](https://github.com/RFT-SIRM/SIRM-Core/pull/10): on-demand SQLite online backups, sidecar SHA-256 manifest, full-chain backup verification, CLI backup/verify commands, and restore-continuity tests.
   - PR [#12](https://github.com/RFT-SIRM/SIRM-Core/pull/12): refreshed handoff with the verified backup workflow and current 18-case benchmark baseline.
   - PR [#14](https://github.com/RFT-SIRM/SIRM-Core/pull/14): pre-release v0.2.0rc1 preparation, five-version Python matrix, build/audit pipeline, isolated wheel verification, CodeQL, Dependabot, and release asset workflow. Merged as `53b32e2a645c025ab0f2db5fd7a968c664027162`.
-- Current main acceptance: [CI run #51867010788](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010788), success on exact main commit `53b32e2a645c025ab0f2db5fd7a968c664027162`. Python 3.11–3.15, full suite, demo, adversarial benchmark, pip-audit, source/wheel build, twine, isolated wheel install, CLI/UI smoke tests, checksums, and artifact upload all passed.
-- Main CodeQL: [run #51867010750](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010750), success on the same main commit.
+- Candidate code acceptance: [CI run #51867010788](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010788), success on the PR #14 candidate code commit `53b32e2a645c025ab0f2db5fd7a968c664027162`. Python 3.11–3.15, full suite, demo, adversarial benchmark, pip-audit, source/wheel build, twine, isolated wheel install, CLI/UI smoke tests, checksums, and artifact upload all passed.
+- Candidate code CodeQL: [run #51867010750](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010750), success on the same code commit.
+- Final documentation-only main commit `1fa71e8e2f738786c9695481a4fa015d5f200e0c` also passed [CI run #51867572968](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867572968) and [CodeQL run #51867573049](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867573049).
 - Main benchmark artifacts from run #51867010788: Python 3.11 `17880655109`, 3.12 `17880056514`, 3.13 `17879757426`, 3.14 `17880730075`, 3.15 `17880416655`; all expire 2027-01-24 and are not permanent archival records.
 - Main distribution artifact: `17879819782`, archive digest `82c3a26b3c9167ec6a28ee4bc84ddffc928c8e79f3ebea5386e4ad6cd5b4dd23`; embedded wheel digest `93484128eb8733753cf637a1506aa1bc5fde6e80f9fdf685d52492fe2f5ccea1`; sdist digest `5adccd9314cb47f08f9761a2024d4a10719b7f68e82498a4939aa98c08bd9ef6`. Both package digests were independently recalculated and matched the embedded SHA256SUMS.
 - Package metadata is now `0.2.0rc1` on main. Existing stable tag/release `v0.1.0` is unchanged. Candidate tag `v0.2.0-rc.1`, GitHub pre-release, and Zenodo deposition have not yet been created.
