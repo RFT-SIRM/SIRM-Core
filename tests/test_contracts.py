@@ -7,7 +7,12 @@ from fractions import Fraction
 
 import pytest
 
-from sirm_core.contracts import MAX_INTEGER_DIGITS, ContractError, parse_rational
+from sirm_core.contracts import (
+    MAX_INTEGER_DIGITS,
+    ContractError,
+    parse_integer_text,
+    parse_rational,
+)
 
 
 def test_parse_canonical_rational():
@@ -46,3 +51,36 @@ def test_rational_integer_digit_limit_accepts_boundary_and_rejects_one_over():
         parse_rational(over_limit)
 
     assert captured.value.code == "INTEGER_LIMIT_EXCEEDED"
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("0", 0),
+        ("1", 1),
+        ("-1", -1),
+        ("123456789", 123456789),
+    ],
+)
+def test_parse_canonical_integer_text(value, expected):
+    assert parse_integer_text(value, "integer") == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "-", "+1", "01", "-0", "-01", "١", " 1", "1 "],
+)
+def test_reject_noncanonical_integer_text(value):
+    with pytest.raises(ContractError) as captured:
+        parse_integer_text(value, "integer")
+
+    assert captured.value.code == "INVALID_INTEGER_ENCODING"
+
+
+def test_integer_text_length_limit_precedes_digit_validation():
+    value = "1" * (MAX_INTEGER_DIGITS + 1)
+
+    with pytest.raises(ContractError) as captured:
+        parse_integer_text(value, "integer")
+
+    assert captured.value.code == "INTEGER_LIMIT_EXCEEDED"
+
