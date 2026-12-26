@@ -15,7 +15,7 @@ def test_python_package_declares_sirm_and_busl_license():
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert metadata["project"]["name"] == "sirm-core"
     assert metadata["project"]["license"] == "BUSL-1.1"
-    assert metadata["project"]["version"] == "0.2.0rc1"
+    assert metadata["project"]["version"] == "0.2.0"
     assert any("57f6454d4caecd32f795beae703561c881d8bdf8" in item
                for item in metadata["project"]["dependencies"])
 
@@ -31,6 +31,7 @@ def test_zenodo_metadata_has_author_orcid_and_license():
 
 def test_citation_metadata_has_personal_orcid():
     citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert f'date-released: 2026-12-26' in citation
     assert "https://orcid.org/0009-0007-8052-390X" in citation
     assert 'license: "BUSL-1.1"' in citation
     assert 'title: "SIRM-Core: Synthetic Intelligence Reasoning Model Core"' in citation
