@@ -13,7 +13,7 @@
 
 ## Candidate acceptance
 
-All source-level checks were completed on the candidate PR head `174decedc09c59699d16e4f5a928d3f726b43fc6` and repeated successfully on the merged `main` commit `53b32e2a645c025ab0f2db5fd7a968c664027162`.
+All source-level checks were completed on candidate PR head `174decedc09c59699d16e4f5a928d3f726b43fc6` and repeated successfully on the PR #14 candidate code merge commit `53b32e2a645c025ab0f2db5fd7a968c664027162`. PR #15 changed documentation only.
 
 - [x] Python 3.11, 3.12, 3.13, 3.14, and 3.15 compile and full test suite pass.
 - [x] The deterministic CLI demonstration passes on the full matrix.
@@ -31,12 +31,12 @@ All source-level checks were completed on the candidate PR head `174decedc09c596
 
 ## CI evidence for the merged main candidate
 
-Post-merge checks ran on the exact current main commit `53b32e2a645c025ab0f2db5fd7a968c664027162`:
+Post-merge candidate code checks ran on commit `53b32e2a645c025ab0f2db5fd7a968c664027162` (the PR #14 merge commit):
 
 - Main checks: [run #51867010788](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010788) — success.
 - Main CodeQL: [run #51867010750](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010750) — success.
 
-The main workflow passed Python 3.11–3.15, all tests, demonstration, benchmark, dependency audit, source/wheel build, `twine check`, isolated wheel installation, packaged CLI/UI smoke tests, checksums, and artifact upload. CodeQL completed successfully on main.
+The workflow passed Python 3.11–3.15, all tests, demonstration, benchmark, dependency audit, source/wheel build, `twine check`, isolated wheel installation, packaged CLI/UI smoke tests, checksums, and artifact upload. CodeQL completed successfully on the same candidate code commit. The later documentation-only main commit `1fa71e8e2f738786c9695481a4fa015d5f200e0c` also passed CI run [#51867572968](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867572968) and CodeQL run [#51867573049](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867573049).
 
 Pre-merge PR verification also passed:
 - Push checks: [run #51866443647](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866443647).
