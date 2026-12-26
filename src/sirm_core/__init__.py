@@ -5,7 +5,7 @@
 
 """SIRM-Core: execution and evidence-control core for the SIRM architecture."""
 
-__version__ = "0.2.0rc1"
+__version__ = "0.2.0"
 
 from sirm_core.runtime import SIRMRuntime
 

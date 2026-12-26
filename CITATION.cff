@@ -6,7 +6,8 @@ authors:
   - family-names: Zaprudnov
     given-names: Evgeny
     orcid: "https://orcid.org/0009-0007-8052-390X"
-version: "0.2.0rc1"
+version: "0.2.0"
+date-released: 2026-12-26
 license: "BUSL-1.1"
 repository-code: "https://github.com/RFT-SIRM/SIRM-Core"
 url: "https://github.com/RFT-SIRM/SIRM-Core"
