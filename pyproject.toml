@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sirm-core"
-version = "0.2.0rc1"
+version = "0.2.0"
 description = "Execution and evidence-control core for SIRM with exact ARITHION computation, independent proof verification, and durable audit records"
 readme = "README.md"
 license = "BUSL-1.1"
