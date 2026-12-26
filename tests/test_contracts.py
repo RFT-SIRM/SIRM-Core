@@ -52,6 +52,7 @@ def test_rational_integer_digit_limit_accepts_boundary_and_rejects_one_over():
 
     assert captured.value.code == "INTEGER_LIMIT_EXCEEDED"
 
+
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
@@ -83,4 +84,9 @@ def test_integer_text_length_limit_precedes_digit_validation():
         parse_integer_text(value, "integer")
 
     assert captured.value.code == "INTEGER_LIMIT_EXCEEDED"
+
+
+def test_negative_integer_digit_limit_excludes_sign():
+    digits = "9" * MAX_INTEGER_DIGITS
+    assert parse_integer_text("-" + digits, "integer") == -int(digits)
 
