@@ -90,12 +90,12 @@ The package listener remains loopback-only. An external remote gateway, when use
 - [ ] Obtain legal review of copyright ownership, BUSL parameters, and the production-use boundary before accepting customers.
 - [ ] Establish pricing, licensing contact, support boundaries, version lifecycle, and security disclosure process.
 - [x] Stable release v0.1.0 published on 2026-12-25.
-- [x] Prepare the v0.2.0rc1 pre-release candidate with synchronized package/CFF/Zenodo metadata.
-- [x] Add exact tag/package-version validation and automatic sdist/wheel/checksum asset workflow for a published GitHub release.
-- [x] Complete candidate CI, build, isolated-install, dependency-audit, and CodeQL acceptance for the v0.2.0rc1 source candidate.
-- [ ] Publish GitHub pre-release v0.2.0-rc.1 from the green main commit and verify that the release workflow attaches sdist, wheel, and SHA-256 checksums. GitHub publication is pending the saved repository sign-in session.
-- [ ] Promote to stable v0.2.0 only after RC feedback, external deployment/licensing review, branch governance, and a final green main commit.
-- [ ] Archive the exact tagged release in Zenodo and verify the resulting DOI metadata.
+- [x] Prepare and validate the implementation in the internal v0.2.0rc1 build; no RC tag or public pre-release was created.
+- [x] Add exact tag/package-version validation and automatic sdist/wheel/checksum asset workflow for published GitHub releases.
+- [x] Pass candidate implementation CI, dependency audit, package build, isolated wheel installation, benchmark, and CodeQL.
+- [ ] Finalize stable 0.2.0 metadata on branch `release/v0.2.0` and pass the complete release CI matrix.
+- [ ] Publish stable GitHub Release `v0.2.0` from the exact green main commit and verify wheel, sdist, and SHA-256 assets.
+- [ ] Create a new Zenodo version for `v0.2.0`, preserving the existing `v0.1.0` record and concept DOI relationship.
 
 ## M8 — product interface and ecosystem
 - [ ] Multi-user UI and run history.
@@ -107,6 +107,6 @@ The package listener remains loopback-only. An external remote gateway, when use
 
 ## Current boundary
 
-The v0.2.0rc1 candidate is merged into `main` at `53b32e2a645c025ab0f2db5fd7a968c664027162` via PR #14. Post-merge CI #51867010788 and CodeQL #51867010750 both passed. The five-version test/benchmark matrix, dependency audit, sdist/wheel build, twine checks, isolated wheel install, and distribution artifact verification are complete. The tag `v0.2.0-rc.1` and GitHub pre-release have not yet been created; the existing stable v0.1.0 tag/release remains unchanged.
+The v0.2.0 implementation is merged to `main` via PR #14 and passed the complete Python 3.11–3.15 test/build/audit/CodeQL gate. A stable-version branch `release/v0.2.0` now synchronizes package, runtime, citation, and Zenodo metadata at `0.2.0`; its dedicated CI and PR have not yet passed or merged. The internal `0.2.0rc1` build was never tagged or published. The existing stable `v0.1.0` GitHub release and Zenodo record remain unchanged.
 
 The current implementation contains the working M0 foundations, implemented M1–M3 operation sets, persistent local audit ledger, and a deterministic adversarial benchmark runner. The audit ledger records POST outcomes, omits request bodies by default, and provides a verifiable SHA-256 chain; it is not cryptographically immutable or externally signed, and retention remains operator-managed. The 18-case benchmark corpus measures correctness, proof-evidence classification, false acceptance including result/evidence leakage on refused tasks, safe refusal, reproducibility, verified fixture provenance, request-digest matching, and in-process latency. Its versioned cases include a deliberately false premise that must remain conditional. It does not yet measure model comparisons, provider tokens, monetary cost, or remote gateway latency. Provider integrations, native remote-service security, hosted product features, and commercial support remain planned, not implemented in this repository.
