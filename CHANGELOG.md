@@ -2,9 +2,9 @@
 
 All notable changes to SIRM-Core are documented here. Version numbers follow PEP 440; GitHub release tags use a leading `v`.
 
-## 0.2.0rc1 — 2026-12-26 (pre-release candidate)
+## 0.2.0 — 2026-12-26
 
-This is a pre-release candidate for the next minor version. It is not the stable 0.2.0 release.
+Stable release.
 
 ### Added
 - Versioned capability registry and `GET /v1/capabilities`, with structured errors for recognized but unavailable operations.
@@ -18,7 +18,7 @@ This is a pre-release candidate for the next minor version. It is not the stable
 - A release workflow that checks the Git tag against package metadata and attaches source/wheel distributions with SHA-256 checksums.
 
 ### Changed
-- Release metadata is synchronized at `0.2.0rc1` across the package, citation file, and archive metadata.
+- Release metadata is synchronized at `0.2.0` across the package, citation file, and archive metadata.
 - Loopback-only binding errors no longer refer to the initial 0.1 release; the security boundary itself is unchanged.
 - Release and installation guidance now distinguishes the package listener from any external deployment ingress.
 
@@ -29,7 +29,7 @@ This is a pre-release candidate for the next minor version. It is not the stable
 - SIRM-Core remains under BUSL-1.1 with Additional Use Grant None; ARITHION remains separately under Apache-2.0.
 
 ### Known limitations
-- Automated audit retention/rotation, encrypted backup automation, off-host checkpoints, and operational disaster-recovery drills remain outside this candidate.
+- Automated audit retention/rotation, encrypted backup automation, off-host checkpoints, and operational disaster-recovery drills remain outside this release.
 - The local audit SHA-256 chain and backup manifest are tamper-evident checks, not signatures or independent timestamps.
 - Benchmark measurements cover the deterministic in-process protocol path, not model-only comparisons, provider token/cost, or external gateway latency.
 - The external remote ingress is deployed outside this repository and has not been verified by this code audit.
