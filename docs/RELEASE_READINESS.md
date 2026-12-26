@@ -1,19 +1,19 @@
-# Release readiness — SIRM-Core
+# Release readiness — SIRM-Core v0.2.0
 
-## Candidate identity
+## Stable release identity
 
-- Stable release already published: `v0.1.0` (unchanged).
-- Candidate package version: `0.2.0rc1`.
-- Intended Git tag/pre-release: `v0.2.0-rc.1`.
-- Candidate is a GitHub pre-release, not the stable `v0.2.0` release.
-- Validated candidate source SHA before merge: `174decedc09c59699d16e4f5a928d3f726b43fc6`.
-- Candidate merged to `main` as commit `53b32e2a645c025ab0f2db5fd7a968c664027162` through PR [#14](https://github.com/RFT-SIRM/SIRM-Core/pull/14).
+- Previous stable release: `v0.1.0` (preserve its tag, GitHub release, and Zenodo record).
+- Target stable package version: `0.2.0`.
+- Intended Git tag and GitHub release: `v0.2.0` (stable; not a pre-release).
+- `0.2.0rc1` was an internal validation build only; no RC tag or GitHub pre-release was published.
+- Stable-version branch: `release/v0.2.0`, based on main commit `559e681eb1c773226bc7fc0a08841f839d711a09`.
+- Candidate implementation merged through PR [#14](https://github.com/RFT-SIRM/SIRM-Core/pull/14), code merge commit `53b32e2a645c025ab0f2db5fd7a968c664027162`.
 - ARITHION remains pinned to `v0.2.1` / `57f6454d4caecd32f795beae703561c881d8bdf8`.
-- Do not modify the existing `v0.1.0` tag or release.
+- Do not modify the existing `v0.1.0` tag, GitHub release, or Zenodo record.
 
-## Candidate acceptance
+## Previously completed implementation acceptance
 
-All source-level checks were completed on candidate PR head `174decedc09c59699d16e4f5a928d3f726b43fc6` and repeated successfully on the PR #14 candidate code merge commit `53b32e2a645c025ab0f2db5fd7a968c664027162`. PR #15 changed documentation only.
+The implementation acceptance was completed on PR #14 head `174decedc09c59699d16e4f5a928d3f726b43fc6` and code merge commit `53b32e2a645c025ab0f2db5fd7a968c664027162`. PRs #15 and #16 changed documentation only. The stable-version branch must pass the same acceptance checks with package version `0.2.0`.
 
 - [x] Python 3.11, 3.12, 3.13, 3.14, and 3.15 compile and full test suite pass.
 - [x] The deterministic CLI demonstration passes on the full matrix.
@@ -25,18 +25,19 @@ All source-level checks were completed on candidate PR head `174decedc09c59699d1
 - [x] The built wheel installs in a clean virtual environment outside the repository checkout.
 - [x] The installed wheel executes the CLI demo and loads the packaged dashboard resource.
 - [x] `pyproject.toml`, `src/sirm_core/__init__.py`, `CITATION.cff`, and `.zenodo.json` carry the same PEP 440 version.
-- [ ] The release-published workflow has been exercised against the actual candidate tag and attached wheel, sdist, and SHA-256 checksums. This requires publishing the GitHub pre-release.
+- [ ] The stable-version branch passes the full five-version matrix, package build, dependency audit, isolated wheel install, and CodeQL with package version `0.2.0`.
+- [ ] After stable tag `v0.2.0` is published, the release workflow attaches the stable wheel, sdist, and SHA-256 checksums.
 - [x] README, changelog, license boundary, API limitations, audit limitations, and benchmark scope match the implementation.
 - [x] Exact candidate source SHA, CI runs, artifact digests, and distribution checksums are recorded below.
 
-## CI evidence for the merged main candidate
+## CI evidence for implementation and release base
 
-Post-merge candidate code checks ran on commit `53b32e2a645c025ab0f2db5fd7a968c664027162` (the PR #14 merge commit):
+Implementation checks ran on commit `53b32e2a645c025ab0f2db5fd7a968c664027162` (PR #14 merge). The release-base main commit `559e681eb1c773226bc7fc0a08841f839d711a09` also passed the complete existing checks:
 
 - Main checks: [run #51867010788](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010788) — success.
 - Main CodeQL: [run #51867010750](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867010750) — success.
 
-The workflow passed Python 3.11–3.15, all tests, demonstration, benchmark, dependency audit, source/wheel build, `twine check`, isolated wheel installation, packaged CLI/UI smoke tests, checksums, and artifact upload. CodeQL completed successfully on the same candidate code commit. The later documentation-only main commit `1fa71e8e2f738786c9695481a4fa015d5f200e0c` also passed CI run [#51867572968](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867572968) and CodeQL run [#51867573049](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867573049).
+The implementation workflow passed Python 3.11–3.15, all tests, demonstration, benchmark, dependency audit, source/wheel build, `twine check`, isolated wheel installation, packaged CLI/UI smoke tests, checksums, and artifact upload. CodeQL completed successfully. The latest main run [#51867949841](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867949841) and CodeQL run [#51867949820](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867949820) also passed on release-base commit `559e681eb1c773226bc7fc0a08841f839d711a09`.
 
 Pre-merge PR verification also passed:
 - Push checks: [run #51866443647](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51866443647).
@@ -68,9 +69,9 @@ Benchmark artifact IDs and SHA-256 digests from the post-merge main workflow #51
 
 Artifacts are retained by GitHub Actions until 2027-01-24 and are not permanent archival records.
 
-## Distribution artifact verification
+## Previously verified RC build artifact (not the stable 0.2.0 distribution)
 
-The post-merge main workflow #51867010788 uploaded distribution artifact `17879819782` (`sirm-core-distributions`).
+The implementation validation workflow #51867010788 uploaded artifact `17879819782` (`sirm-core-distributions`) for `0.2.0rc1`. This validates the implementation only; it is not the stable `0.2.0` distribution.
 
 Archive SHA-256:
 `82c3a26b3c9167ec6a28ee4bc84ddffc928c8e79f3ebea5386e4ad6cd5b4dd23`
@@ -88,17 +89,19 @@ The wheel metadata was inspected directly:
 - ARITHION requirement: pinned direct reference to commit `57f6454d4caecd32f795beae703561c881d8bdf8`
 - Dashboard resource `sirm_core/ui/index.html` is present in the wheel.
 
-## Stable release promotion
+## Stable release publication
 
-A successful RC does not automatically authorize a stable release. Before promoting to `v0.2.0`:
+Before publishing stable tag `v0.2.0`, complete these release actions:
 
-- [ ] Resolve every issue found during RC testing and rerun the full candidate acceptance on the final stable commit.
+- [ ] Pass all five Python matrix jobs and package/CodeQL jobs on the `release/v0.2.0` branch with package version `0.2.0`.
 - [ ] Review external deployment ingress end-to-end: TLS, authentication, authorization, tenant separation, quotas, request limits, persistent storage, and audit delivery. The gateway is outside this repository; do not infer its security from the loopback-only package listener.
 - [ ] Agree an operational policy for audit retention, scheduled off-host backups, encryption/key management, restore drills, and chain-preserving archival. The current package provides manual verified backups only.
 - [ ] Review BUSL-1.1 ownership and production-use terms with qualified counsel before accepting production customers. Additional Use Grant is currently None.
 - [ ] Ensure release notes distinguish exact computation, kernel checking, conditional proofs, unsupported operations, and rejected tasks.
 - [ ] Configure required branch status checks, PR-only main updates, force-push restrictions, and deletion protection.
-- [ ] Create the stable tag from the exact green main commit; verify GitHub assets and archive metadata after publication.
+- [ ] Merge the green stable-version PR into `main`; create tag `v0.2.0` from that exact merge commit.
+- [ ] Publish a non-pre-release GitHub Release `v0.2.0`; verify that the release workflow attaches the stable wheel, sdist, and SHA-256 checksums.
+- [ ] Upload the exact `v0.2.0` source archive to Zenodo as a new version of the existing software record; preserve the previous `v0.1.0` version/DOI and verify the new version DOI and concept DOI relationship.
 
 ## Administrative controls and known gaps
 
@@ -108,17 +111,17 @@ A successful RC does not automatically authorize a stable release. Before promot
 - The audit database and manually created backup are not encrypted by the package. Apply encrypted persistent storage and separate off-host backup controls in deployment.
 - No live model-provider adapters, remote authentication, tenant isolation, or provider cost accounting are implemented in this repository.
 - The deterministic benchmark is not a matched model-only versus model-plus-SIRM comparison and does not prove real-world system reliability.
-- The release workflow has been statically inspected but not yet triggered by an actual GitHub pre-release publication. Its tag/version check and asset upload still require the first published RC execution.
+- The release workflow is configured for published GitHub releases. Stable `v0.2.0` asset attachment remains unverified until the stable release is published.
 
-## Candidate record
+## Stable release record
 
-- Branch: `release/v0.2.0-rc.1`
-- Validated source commit before merge: `174decedc09c59699d16e4f5a928d3f726b43fc6`
-- PR: [#14](https://github.com/RFT-SIRM/SIRM-Core/pull/14)
-- Candidate CI: runs #51866443647 (push) and #51866446734 (pull request), both success.
-- CodeQL: runs #51866443617 (push) and #51866446712 (pull request), both success.
-- Package artifacts: #17879772561 (push) and #17880320292 (pull request); PR artifact archive SHA-256 recorded above.
-- Intended GitHub pre-release tag: `v0.2.0-rc.1`
-- GitHub pre-release URL: not yet created.
-- Stable release `v0.2.0`: not created.
-- Zenodo deposition: not created.
+- Stable-version branch: `release/v0.2.0`
+- Stable metadata branch commit: pending
+- Stable PR: pending
+- Stable main merge commit: pending
+- Stable CI and CodeQL: pending
+- Intended stable Git tag: `v0.2.0`
+- GitHub stable release URL: pending
+- Stable wheel/sdist/checksum assets: pending
+- Zenodo version DOI: pending
+- Previous `v0.1.0` release and DOI: preserve unchanged.
