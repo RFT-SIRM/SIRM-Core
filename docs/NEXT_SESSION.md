@@ -16,7 +16,7 @@ Read this file before making repository changes.
 - Repository: `RFT-SIRM/SIRM-Core`
 - Default branch: `main`
 - Release-candidate code checkpoint (PR #14 merge commit): `53b32e2a645c025ab0f2db5fd7a968c664027162`.
-- Main HEAD after the documentation-only release record (PR #15): `1fa71e8e2f738786c9695481a4fa015d5f200e0c`.
+- Main HEAD before the stable-version PR: `559e681eb1c773226bc7fc0a08841f839d711a09`.
 - Merged work:
   - PR [#15](https://github.com/RFT-SIRM/SIRM-Core/pull/15): recorded post-merge candidate CI, benchmark metrics, and verified package checksums.
   - PR [#1](https://github.com/RFT-SIRM/SIRM-Core/pull/1): capability registry and structured API errors.
@@ -35,16 +35,17 @@ Read this file before making repository changes.
 - Final documentation-only main commit `1fa71e8e2f738786c9695481a4fa015d5f200e0c` also passed [CI run #51867572968](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867572968) and [CodeQL run #51867573049](https://github.com/RFT-SIRM/SIRM-Core/actions/runs/51867573049).
 - Main benchmark artifacts from run #51867010788: Python 3.11 `17880655109`, 3.12 `17880056514`, 3.13 `17879757426`, 3.14 `17880730075`, 3.15 `17880416655`; all expire 2027-01-24 and are not permanent archival records.
 - Main distribution artifact: `17879819782`, archive digest `82c3a26b3c9167ec6a28ee4bc84ddffc928c8e79f3ebea5386e4ad6cd5b4dd23`; embedded wheel digest `93484128eb8733753cf637a1506aa1bc5fde6e80f9fdf685d52492fe2f5ccea1`; sdist digest `5adccd9314cb47f08f9761a2024d4a10719b7f68e82498a4939aa98c08bd9ef6`. Both package digests were independently recalculated and matched the embedded SHA256SUMS.
-- Package metadata is now `0.2.0rc1` on main. Existing stable tag/release `v0.1.0` is unchanged. Candidate tag `v0.2.0-rc.1`, GitHub pre-release, and Zenodo deposition have not yet been created.
+- Main still carries the internal `0.2.0rc1` validation metadata. Stable metadata `0.2.0` is prepared on branch `release/v0.2.0`; it is not yet merged. Existing stable tag/release `v0.1.0` and its Zenodo version must remain unchanged.
 - Check live main, open PRs, workflow runs, and exact branch SHAs before any subsequent work.
 
-## Current pre-release state
+## Current stable-release preparation
 
-- PR #14 has merged. Main contains package version `0.2.0rc1`; intended pre-release tag is `v0.2.0-rc.1`.
-- Candidate main commit `53b32e2a645c025ab0f2db5fd7a968c664027162` passed post-merge CI and CodeQL as above.
-- The only Git tag/release currently present is stable `v0.1.0`. The candidate tag and GitHub pre-release have not been published yet.
-- Do not create stable `v0.2.0` or a Zenodo deposition during the RC step.
-- Creating the GitHub pre-release requires an authenticated GitHub session. After that session is saved, publish `v0.2.0-rc.1` against the current green main commit and confirm the release-published workflow attaches wheel, sdist, and checksums. This is the remaining release-publishing action.
+- PR #14 added the implementation and release automation; PRs #15 and #16 refreshed release records and handoff.
+- Stable metadata `0.2.0` is on branch `release/v0.2.0` in `pyproject.toml`, `src/sirm_core/__init__.py`, `CITATION.cff`, and `.zenodo.json`.
+- The internal `0.2.0rc1` package was only a validation build. No `v0.2.0-rc.1` tag or GitHub pre-release was created.
+- Existing stable `v0.1.0` tag/release and its Zenodo record must not be deleted, overwritten, or replaced.
+- Next: pass CI on `release/v0.2.0`, merge to main, tag the exact green merge commit `v0.2.0`, publish a non-pre-release GitHub Release, then create a new Zenodo software version from that exact tagged archive.
+- GitHub and Zenodo sign-in sessions were not saved at the last verified check; complete the two sign-in cards before using the corresponding publishing workflows.
 
 ## Implemented functional boundary
 
