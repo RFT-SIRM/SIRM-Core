@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import re
 from fractions import Fraction
 from typing import Any
 
@@ -17,8 +16,6 @@ MAX_EXPRESSION_NODES = 2048
 MAX_MATRIX_DIMENSION = 32
 MAX_MATRIX_CELLS = 256
 MAX_TASK_BYTES = 2 * 1024 * 1024
-
-_INTEGER_TEXT = re.compile(r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)\Z")
 
 
 class ContractError(ValueError):
@@ -74,17 +71,31 @@ def exact_object(value: Any, fields: set[str], where: str) -> dict[str, Any]:
 
 
 def parse_integer_text(value: Any, where: str) -> int:
-    if not isinstance(value, str) or _INTEGER_TEXT.fullmatch(value) is None:
+    if not isinstance(value, str):
         raise ContractError(
             f"{where} must be a canonical decimal integer string",
             code="INVALID_INTEGER_ENCODING",
             path=where,
         )
-    digits = value[1:] if value.startswith("-") else value
-    if len(digits) > MAX_INTEGER_DIGITS:
+
+    negative = value.startswith("-")
+    digit_count = len(value) - (1 if negative else 0)
+    if digit_count > MAX_INTEGER_DIGITS:
         raise ContractError(
             f"{where} exceeds {MAX_INTEGER_DIGITS} digits",
             code="INTEGER_LIMIT_EXCEEDED",
+            path=where,
+        )
+
+    digits = value[1:] if negative else value
+    if (
+        not digits
+        or any(char < "0" or char > "9" for char in digits)
+        or (digits[0] == "0" and (len(digits) > 1 or negative))
+    ):
+        raise ContractError(
+            f"{where} must be a canonical decimal integer string",
+            code="INVALID_INTEGER_ENCODING",
             path=where,
         )
     return int(value)
